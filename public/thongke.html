@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lapis – Thống kê</title>
+  <link rel="stylesheet" href="thongke.css">
+</head>
+<body>
+
+  <!-- ===== THANH ĐIỀU HƯỚNG ===== -->
+  <div class="app">
+  <!-- ===== THANH CHỨC NĂNG DỌC ===== -->
+  <aside class="sidebar">
+    <a class="brand" href="#">
+      <span class="brand-icon"></span>
+      <span class="brand-name">lapis</span>
+    </a>
+
+    <nav class="nav" aria-label="Menu chính">
+      <a href="trangchu.html"><span class="ico">🏠</span><span class="txt">Trang chủ</span></a>
+      <a href="nhatky.html"><span class="ico">📖</span><span class="txt">Nhật kí của tôi</span></a>
+      <a href="thongke.html" class="active" aria-current="page"><span class="ico">📊</span><span class="txt">Thống kê</span></a>
+      <a href="ai.html"><span class="ico">💬</span><span class="txt">AI tâm sự</span></a>
+      <a href="taikhoan.html"><span class="ico">👤</span><span class="txt">Tài khoản</span></a>
+    </nav>
+
+    <button class="logout" id="btnLogout" title="Đăng xuất" aria-label="Đăng xuất">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+      <span class="txt">Đăng xuất</span>
+    </button>
+  </aside>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Thống kê</h1>
+        <p class="muted">Nhìn lại hành trình cảm xúc và thói quen viết nhật kí của bạn.</p>
+      </div>
+      <div class="demo-tools">
+        <button class="btn ghost" id="btnSeed">Tạo dữ liệu mẫu</button>
+        <button class="btn ghost" id="btnClear">Xóa dữ liệu</button>
+      </div>
+    </div>
+
+    <!-- ===== THẺ SỐ LIỆU ===== -->
+    <section class="cards">
+      <article class="card stat">
+        <div class="stat-icon">📅</div>
+        <div>
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-label">Số ngày đã ghi nhật kí</div>
+          <div class="stat-sub" id="statTotalSub"></div>
+        </div>
+      </article>
+
+      <article class="card stat">
+        <div class="stat-icon">🔥</div>
+        <div>
+          <div class="stat-value" id="statCurrent">0</div>
+          <div class="stat-label">Chuỗi ngày liên tục hiện tại</div>
+          <div class="stat-sub" id="statCurrentSub"></div>
+        </div>
+      </article>
+
+      <article class="card stat">
+        <div class="stat-icon">🏆</div>
+        <div>
+          <div class="stat-value" id="statLongest">0</div>
+          <div class="stat-label">Chuỗi ngày ghi dài nhất</div>
+          <div class="stat-sub" id="statLongestSub"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid">
+      <!-- ===== LỊCH CẢM XÚC ===== -->
+      <article class="card">
+        <div class="card-head">
+          <h2>Lịch cảm xúc</h2>
+          <div class="month-switch">
+            <button class="icon-btn" id="prevMonth" aria-label="Tháng trước">‹</button>
+            <span id="monthLabel" class="month-label"></span>
+            <button class="icon-btn" id="nextMonth" aria-label="Tháng sau">›</button>
+          </div>
+        </div>
+
+        <div class="weekdays">
+          <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+        </div>
+        <div class="calendar" id="calendar"></div>
+
+        <div class="day-detail" id="dayDetail">Chọn một ngày để xem chi tiết.</div>
+      </article>
+
+      <!-- ===== BIỂU ĐỒ CẢM XÚC ===== -->
+      <article class="card">
+        <div class="card-head">
+          <h2>Biểu đồ cảm xúc</h2>
+          <div class="segmented" id="scopeSwitch">
+            <button class="seg active" data-scope="month">Tháng này</button>
+            <button class="seg" data-scope="all">Tất cả</button>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Biểu đồ tròn cảm xúc"></svg>
+          <div class="legend" id="legend"></div>
+        </div>
+
+        <h3 class="sub-title">Số ngày theo từng cảm xúc</h3>
+        <div class="bars" id="bars"></div>
+      </article>
+    </section>
+  </main>
+</div>
+
+  <script src="thongke.js"></script>
+  <script src="admin-nav.js"></script>
+</body>
+</html>

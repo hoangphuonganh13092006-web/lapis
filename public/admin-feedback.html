@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baka - Xử lý phản hồi</title>
+
+<link rel="stylesheet" href="trangchu.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+
+<aside class="sidebar">
+    <a class="brand" href="admin.html">
+        <span class="brand-icon"></span>
+        <span>Baka</span>
+    </a>
+
+    <nav class="nav">
+        <a href="admin.html">
+            <span class="ico">📊</span>
+            <span>Thống kê</span>
+        </a>
+
+        <a href="admin-feedback.html" class="active">
+            <span class="ico">📮</span>
+            <span>Xử lý phản hồi</span>
+        </a>
+
+        <a href="nhatky.html" class="exit-admin">
+            <span class="ico">↩️</span>
+            <span>Thoát quản trị</span>
+        </a>
+    </nav>
+
+    <button class="logout" id="btnLogout" onclick="logout()" title="Đăng xuất" aria-label="Đăng xuất">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span class="txt">Đăng xuất</span>
+    </button>
+</aside>
+
+<main class="main-content">
+
+    <header class="page-head">
+        <div>
+            <h1>Xử lý phản hồi 📮</h1>
+            <p>Xem phản hồi của người dùng, đánh dấu đã xử lý và trả lời trực tiếp.</p>
+        </div>
+        <div class="head-emoji" aria-hidden="true">💬</div>
+    </header>
+
+    <div class="ad-error" id="adError" hidden></div>
+
+    <div class="ad-main-content ad-panel">
+        <!-- Thanh thống kê phản hồi -->
+        <div class="fb-summary">
+            <div class="fb-sum"><span class="lb">Tổng phản hồi</span><strong id="sumTotal">0</strong></div>
+            <div class="fb-sum open"><span class="lb">Chưa xử lý</span><strong id="sumOpen">0</strong></div>
+            <div class="fb-sum done"><span class="lb">Đã xử lý</span><strong id="sumDone">0</strong></div>
+            <div class="fb-sum wait"><span class="lb">Chờ bạn trả lời</span><strong id="sumWait">0</strong></div>
+        </div>
+
+        <div class="fb-layout">
+
+            <div class="card fb-list-card">
+                <div class="fb-filters">
+                    <input type="search" id="fbSearch" placeholder="Tìm theo tên, email hoặc nội dung..." autocomplete="off">
+                    <select id="fbStatus">
+                        <option value="">Tất cả</option>
+                        <option value="open">Chưa xử lý</option>
+                        <option value="done">Đã xử lý</option>
+                    </select>
+                </div>
+                <p class="fb-hint">Tích vào ô vuông để đánh dấu đã xử lý. Bấm vào phản hồi để nhắn với người dùng.</p>
+                <div class="fb-list" id="fbList"></div>
+            </div>
+
+            <div class="card fb-chat-card">
+                <div class="fb-empty" id="fbEmpty">Chọn một phản hồi ở bên trái để xem và trả lời.</div>
+
+                <div class="fb-chat" id="fbChat" hidden>
+                    <div class="fb-chat-head">
+                        <div>
+                            <strong id="fbWho"></strong>
+                            <small id="fbEmail"></small>
+                        </div>
+                        <button type="button" class="btn-status" id="fbToggle"></button>
+                    </div>
+
+                    <div class="fb-messages" id="fbMessages"></div>
+
+                    <form class="fb-form" id="fbForm">
+                        <textarea id="fbInput" rows="1" maxlength="2000" placeholder="Nhập câu trả lời... (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+                        <button type="submit" class="btn-send" id="fbSend">Gửi ➤</button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+<div class="ad-toast" id="adToast"></div>
+
+<script src="admin-common.js"></script>
+<script src="admin-feedback.js"></script>
+</body>
+</html>

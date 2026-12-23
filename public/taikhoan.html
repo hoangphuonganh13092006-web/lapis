@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lapis - Tài khoản</title>
+    <link rel="stylesheet" href="taikhoan.css">
+</head>
+
+<body>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <a class="brand" href="trangchu.html">
+            <span class="brand-icon"></span>
+            <span>lapis</span>
+        </a>
+
+        <nav class="nav">
+            <a href="trangchu.html">
+                <span class="ico">🏠</span>
+                <span>Trang chủ</span>
+            </a>
+
+            <a href="nhatky.html">
+                <span class="ico">📖</span>
+                <span>Nhật ký của tôi</span>
+            </a>
+
+            <a href="thongke.html">
+                <span class="ico">📊</span>
+                <span>Thống kê</span>
+            </a>
+
+            <a href="ai.html">
+                <span class="ico">💬</span>
+                <span>AI tâm sự</span>
+            </a>
+
+            <a href="taikhoan.html" class="active">
+                <span class="ico">👤</span>
+                <span>Tài khoản</span>
+            </a>
+        </nav>
+
+        <button class="logout" id="btnLogout" title="Đăng xuất" aria-label="Đăng xuất">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+      <span class="txt">Đăng xuất</span>
+    </button>
+    </aside>
+
+
+    <!-- NỘI DUNG -->
+    <main class="main-content">
+
+        <div class="page-header">
+            <p class="welcome-text">Không gian cá nhân 🌷</p>
+            <h1>Tài khoản của tôi</h1>
+            <p>Quản lý thông tin và cài đặt tài khoản lapis.</p>
+        </div>
+
+
+        <!-- HỒ SƠ -->
+        <section class="profile-card">
+
+            <div class="profile-main">
+
+                <!-- AVATAR -->
+                <div class="avatar-container">
+
+                    <div class="avatar-wrapper" id="avatarWrapper">
+                        <img id="avatar-image" alt="Ảnh đại diện">
+                        <span id="avatar-icon">🌸</span>
+
+                        <div class="avatar-overlay">
+                            📷
+                        </div>
+                    </div>
+
+                    <input
+                        type="file"
+                        id="avatar-input"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                    >
+
+                    <p class="avatar-hint">Nhấn vào ảnh để đổi</p>
+                </div>
+
+
+                <!-- THÔNG TIN -->
+                <div class="profile-info">
+                    <h2 id="display-name">Người dùng lapis</h2>
+
+                    <p class="profile-email" id="display-email">
+                        user@gmail.com
+                    </p>
+
+                    <span class="member-badge">
+                         Thành viên lapis
+                    </span>
+                </div>
+
+            </div>
+
+
+            <div class="profile-divider"></div>
+
+
+            <!-- NÚT MỞ CÀI ĐẶT -->
+            <button class="btn-open-settings" id="btnOpenSettings">
+
+                <div class="setting-button-content">
+                    <span class="setting-icon">⚙️</span>
+
+                    <div>
+                        <strong>Chỉnh sửa thông tin cá nhân</strong>
+                        <p>Thay đổi tên, email hoặc mật khẩu</p>
+                    </div>
+                </div>
+
+                <span class="arrow">›</span>
+
+            </button>
+
+        </section>
+
+
+        <!-- MENU CÀI ĐẶT: MẶC ĐỊNH ẨN -->
+        <section class="settings-menu" id="settingsMenu" hidden>
+
+            <div class="section-title">
+                <div>
+                    <h2>Cài đặt tài khoản</h2>
+                    <p>Chọn thông tin bạn muốn thay đổi.</p>
+                </div>
+
+                <button class="btn-close" id="btnCloseSettings">
+                    ✕
+                </button>
+            </div>
+
+
+            <!-- LỰA CHỌN SỬA TÊN -->
+            <button class="setting-item" data-panel="namePanel">
+
+                <span class="item-icon pink">✏️</span>
+
+                <span class="item-text">
+                    <strong>Đổi tên hiển thị</strong>
+                    <small>Thay đổi tên xuất hiện trên lapis</small>
+                </span>
+
+                <span class="item-arrow">›</span>
+
+            </button>
+
+
+            <!-- LỰA CHỌN ĐỔI EMAIL -->
+            <button class="setting-item" data-panel="emailPanel">
+
+                <span class="item-icon purple">📧</span>
+
+                <span class="item-text">
+                    <strong>Đổi email</strong>
+                    <small>Thay đổi địa chỉ email tài khoản</small>
+                </span>
+
+                <span class="item-arrow">›</span>
+
+            </button>
+
+
+            <!-- LỰA CHỌN ĐỔI MẬT KHẨU -->
+            <button class="setting-item" data-panel="passwordPanel">
+
+                <span class="item-icon blue">🔐</span>
+
+                <span class="item-text">
+                    <strong>Đổi mật khẩu</strong>
+                    <small>Cập nhật mật khẩu để bảo vệ tài khoản</small>
+                </span>
+
+                <span class="item-arrow">›</span>
+
+            </button>
+
+        </section>
+
+
+        <!-- =================================
+             FORM ĐỔI TÊN
+        ================================== -->
+
+        <section class="edit-panel" id="namePanel" hidden>
+
+            <div class="panel-header">
+                <button class="btn-back" data-back>← Quay lại</button>
+                <h2>Đổi tên hiển thị</h2>
+                <p>Nhập tên mới mà bạn muốn mọi người nhìn thấy.</p>
+            </div>
+
+            <form id="nameForm">
+
+                <div class="input-group">
+                    <label for="newName">Tên hiển thị mới</label>
+
+                    <input
+                        type="text"
+                        id="newName"
+                        placeholder="Nhập tên mới"
+                        maxlength="50"
+                        required
+                    >
+                </div>
+
+                <div class="form-actions">
+
+                    <button type="button" class="btn-cancel" data-back>
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="btn-primary">
+                        💾 Lưu tên
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+        <!-- =================================
+             FORM ĐỔI EMAIL
+        ================================== -->
+
+        <section class="edit-panel" id="emailPanel" hidden>
+
+            <div class="panel-header">
+                <button class="btn-back" data-back>← Quay lại</button>
+                <h2>Đổi email</h2>
+                <p>Email mới sẽ được sử dụng cho tài khoản của bạn.</p>
+            </div>
+
+            <form id="emailForm">
+
+                <div class="input-group">
+                    <label>Email hiện tại</label>
+
+                    <input
+                        type="email"
+                        id="oldEmailDisplay"
+                        disabled
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="newEmail">Email mới</label>
+
+                    <input
+                        type="email"
+                        id="newEmail"
+                        placeholder="Nhập email mới"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="emailPassword">Mật khẩu hiện tại</label>
+
+                    <input
+                        type="password"
+                        id="emailPassword"
+                        placeholder="Nhập mật khẩu để xác nhận"
+                        required
+                    >
+                </div>
+
+                <div class="form-actions">
+
+                    <button type="button" class="btn-cancel" data-back>
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="btn-primary">
+                        💾 Lưu email
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+        <!-- =================================
+             FORM ĐỔI MẬT KHẨU
+        ================================== -->
+
+        <section class="edit-panel" id="passwordPanel" hidden>
+
+            <div class="panel-header">
+                <button class="btn-back" data-back>← Quay lại</button>
+                <h2>Đổi mật khẩu</h2>
+                <p>Đặt mật khẩu mới để bảo vệ tài khoản của bạn.</p>
+            </div>
+
+            <form id="passwordForm">
+
+                <div class="input-group">
+                    <label for="oldPassword">Mật khẩu hiện tại</label>
+
+                    <input
+                        type="password"
+                        id="oldPassword"
+                        placeholder="Nhập mật khẩu hiện tại"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="newPassword">Mật khẩu mới</label>
+
+                    <input
+                        type="password"
+                        id="newPassword"
+                        placeholder="Ít nhất 6 ký tự"
+                        minlength="6"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="confirmPassword">Xác nhận mật khẩu mới</label>
+
+                    <input
+                        type="password"
+                        id="confirmPassword"
+                        placeholder="Nhập lại mật khẩu mới"
+                        required
+                    >
+                </div>
+
+                <div class="form-actions">
+
+                    <button type="button" class="btn-cancel" data-back>
+                        Hủy
+                    </button>
+
+                    <button type="submit" class="btn-primary">
+                        🔐 Đổi mật khẩu
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+    </main>
+
+
+    <!-- THÔNG BÁO -->
+    <div class="toast" id="toast"></div>
+
+
+    <script src="taikhoan.js?v=3"></script>
+    <script src="admin-nav.js"></script>
+
+</body>
+</html>

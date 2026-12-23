@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lapis</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            background: #fff9fd;
+            color: #49364f;
+        }
+
+        /* HEADER */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 8%;
+            background: white;
+            box-shadow: 0 3px 15px #e9d9ed50;
+        }
+
+        .logo {
+            font-size: 30px;
+            font-weight: bold;
+            color: #b477c9;
+            letter-spacing: 2px;
+        }
+
+        nav a {
+            text-decoration: none;
+            color: #71577a;
+            margin: 0 15px;
+            font-size: 15px;
+        }
+
+        nav a:hover {
+            color: #bd82d4;
+        }
+
+        .header-buttons {
+            display: flex;
+            align-items: center;
+        }
+
+        .header-buttons button {
+            padding: 10px 22px;
+            border-radius: 25px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 8px;
+        }
+
+        .user-name {
+            color: #71577a;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .login {
+            background: white;
+            color: #a56cbd;
+            border: 1px solid #c99cda !important;
+        }
+
+        .register {
+            background: #bd8bd0;
+            color: white;
+        }
+
+        button:hover {
+            opacity: 0.8;
+            transform: translateY(-2px);
+        }
+
+        /* HERO */
+        .hero {
+            min-height: 550px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 70px 10%;
+            background: linear-gradient(120deg, #fce8f4, #eee4ff);
+        }
+
+        .hero-content {
+            max-width: 550px;
+        }
+
+        .hero-content span {
+            color: #b37bc8;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .hero-content h1 {
+            font-size: 52px;
+            line-height: 1.3;
+            margin: 20px 0;
+            color: #684a75;
+        }
+
+        .hero-content p {
+            color: #826d89;
+            font-size: 17px;
+            line-height: 1.8;
+            margin-bottom: 30px;
+        }
+
+        .start-btn {
+            padding: 15px 30px;
+            background: #b77dce;
+            border: none;
+            color: white;
+            border-radius: 30px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .hero-image {
+            width: 380px;
+            height: 350px;
+            border-radius: 40% 40% 30% 30%;
+            background: linear-gradient(135deg, #f7c9e5, #cbb5f3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 130px;
+            box-shadow: 0 15px 35px #b58acb40;
+        }
+
+        /* FEATURES */
+        .features {
+            padding: 65px 8%;
+            text-align: center;
+        }
+
+        .features h2 {
+            font-size: 32px;
+            color: #795687;
+            margin-bottom: 12px;
+        }
+
+        .features > p {
+            color: #99869e;
+            margin-bottom: 40px;
+        }
+
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+        }
+
+        .feature-card {
+            background: white;
+            padding: 35px 20px;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px #d9c4e350;
+            transition: 0.3s;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-8px);
+        }
+
+        .feature-card .icon {
+            font-size: 45px;
+            margin-bottom: 15px;
+        }
+
+        .feature-card h3 {
+            color: #9668a8;
+            margin-bottom: 12px;
+        }
+
+        .feature-card p {
+            color: #93849a;
+            line-height: 1.7;
+        }
+
+        /* FOOTER */
+        footer {
+            background: #eadcf2;
+            text-align: center;
+            padding: 25px;
+            color: #80658c;
+        }
+
+        /* LOGIN / REGISTER FORM */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #35213c80;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .modal-content {
+            background: white;
+            width: 350px;
+            padding: 35px;
+            border-radius: 22px;
+            position: relative;
+            text-align: center;
+        }
+
+        .modal-content h2 {
+            color: #a46db9;
+            margin-bottom: 25px;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 13px;
+            margin: 9px 0;
+            border: 1px solid #e3cce9;
+            border-radius: 10px;
+            outline: none;
+        }
+
+        .modal-content input:focus {
+            border-color: #b77dce;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 13px;
+            background: #b77dce;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            margin-top: 15px;
+            cursor: pointer;
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .form-message {
+            font-size: 14px;
+            margin-top: 10px;
+            min-height: 20px;
+        }
+
+        .form-message.error {
+            color: #d64a6a;
+        }
+
+        .form-message.success {
+            color: #4a9d6a;
+        }
+
+        .close {
+            position: absolute;
+            right: 18px;
+            top: 12px;
+            font-size: 25px;
+            cursor: pointer;
+            color: #997aa3;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            header {
+                flex-wrap: wrap;
+                gap: 15px;
+            }
+
+            nav {
+                display: none;
+            }
+
+            .hero {
+                flex-direction: column;
+                text-align: center;
+                gap: 40px;
+            }
+
+            .hero-content h1 {
+                font-size: 36px;
+            }
+
+            .hero-image {
+                width: 250px;
+                height: 250px;
+                font-size: 90px;
+            }
+
+            .feature-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header>
+        <div class="logo">    lapis </div>
+
+        <nav>
+            <a href="#">Trang chủ</a>
+            <a href="#features">Tính năng</a>
+            <a href="#about">Về chúng tôi</a>
+        </nav>
+
+        <div class="header-buttons" id="header-buttons">
+            <button class="login" onclick="openModal('login')">
+                Đăng nhập
+            </button>
+
+            <button class="register" onclick="openModal('register')">
+                Đăng ký
+            </button>
+        </div>
+    </header>
+
+    <!-- HERO -->
+    <section class="hero">
+        <div class="hero-content">
+            <span>WELCOME TO LAPIS</span>
+
+            <h1>
+                Lưu giữ cảm xúc,<br>
+                viết nên câu chuyện của bạn.
+            </h1>
+
+            <p>
+                Mỗi ngày là một câu chuyện đáng nhớ.
+                Hãy dành chút thời gian để viết ra những suy nghĩ,
+                cảm xúc và kỷ niệm của riêng bạn tại lapis.
+            </p>
+
+            <button class="start-btn" onclick="handleStart()">
+                ✎ Vào nhật ký của bạn
+            </button>
+        </div>
+
+        <div class="hero-image">
+            📖
+        </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="features" id="features">
+        <h2>Khám phá lapis</h2>
+
+        <p>
+            Một góc nhỏ dành riêng cho những điều thuộc về bạn.
+        </p>
+
+        <div class="feature-list">
+
+            <div class="feature-card">
+                <div class="icon">📔</div>
+                <h3>Viết nhật ký</h3>
+                <p>
+                    Ghi lại những suy nghĩ, câu chuyện
+                    và cảm xúc mỗi ngày.
+                </p>
+            </div>
+
+            <div class="feature-card">
+                <div class="icon">🌷</div>
+                <h3>Lưu giữ kỷ niệm</h3>
+                <p>
+                    Lưu lại những khoảnh khắc
+                    đáng nhớ trong cuộc sống.
+                </p>
+            </div>
+
+            <div class="feature-card">
+                <div class="icon">💜</div>
+                <h3>Thấu hiểu cảm xúc</h3>
+                <p>
+                    Theo dõi tâm trạng và nhìn lại
+                    hành trình cảm xúc của bạn.
+                </p>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer id="about">
+        <p>♡ lapis - Your story, your memories ♡</p>
+        <p> lapis Diary. All rights reserved.</p>
+    </footer>
+
+    <!-- LOGIN / REGISTER MODAL -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+
+            <span class="close" onclick="closeModal()">&times;</span>
+
+            <h2 id="form-title">Đăng nhập</h2>
+
+            <form onsubmit="handleSubmit(event)">
+                <input
+                    type="text"
+                    id="username"
+                    placeholder="Tên hiển thị"
+                    maxlength="100"
+                    style="display:none"
+                >
+
+                <input
+                    type="email"
+                    id="email"
+                    placeholder="Email"
+                    required
+                >
+
+                <input
+                    type="password"
+                    id="password"
+                    placeholder="Mật khẩu "
+                    required
+                >
+
+                <button type="submit" class="submit-btn" id="submit-text">
+                    Đăng nhập
+                </button>
+
+                <p class="form-message" id="form-message"></p>
+            </form>
+
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT -->
+    <script>
+        const API = '/api/auth';
+        let currentMode = 'login';//lưu trạng thái hiện tại của form
+
+        /* ---------- Modal ---------- */
+        function openModal(type) {
+            currentMode = type;
+            document.getElementById("modal").style.display = "flex";
+            setMessage('', '');
+
+            if (type === "register") {
+                document.getElementById("form-title").innerText = "Đăng ký tài khoản";
+                document.getElementById("submit-text").innerText = "Đăng ký";
+                document.getElementById("username").style.display = "block";
+            } else {
+                document.getElementById("form-title").innerText = "Chào mừng trở lại!";
+                document.getElementById("submit-text").innerText = "Đăng nhập";
+                document.getElementById("username").style.display = "none";
+            }
+        }
+
+        function closeModal() {
+            document.getElementById("modal").style.display = "none";
+        }
+
+        function setMessage(text, type) {
+            const el = document.getElementById("form-message");
+            el.textContent = text;
+            el.className = "form-message " + type;
+        }
+
+        /* ---------- Gọi API đăng ký / đăng nhập ---------- */
+        async function handleSubmit(event) {
+            event.preventDefault();//
+
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+            const displayName = document.getElementById("username").value.trim();
+            const btn = document.getElementById("submit-text");
+
+            const url = currentMode === 'register' ? API + '/register' : API + '/login';
+            const body = currentMode === 'register'
+                ? { email, password, displayName }
+                : { email, password };
+
+            btn.disabled = true;
+            setMessage('Đang xử lý...', '');
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    setMessage(data.message || 'Có lỗi xảy ra.', 'error');
+                    return;
+                }
+
+                localStorage.setItem('baka_token', data.token);// lưu token vào khóa baka token
+                localStorage.setItem('baka_user', JSON.stringify(data.user)); //chuyển ôbject thành string lưu vào khóa baka user
+
+                setMessage(data.message, 'success');
+                setTimeout(() => {
+                    closeModal();
+                    event.target.reset();// đưa ô nhập liệu về trạng thái ban đầu
+                    renderHeader();
+                }, 600);
+            } catch (err) {
+                setMessage('Không kết nối được máy chủ.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        /* ---------- Trạng thái đăng nhập ---------- */
+        function getUser() {
+            try {
+                return JSON.parse(localStorage.getItem('baka_user'));
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function renderHeader() {
+            const box = document.getElementById("header-buttons");
+            const user = getUser();
+
+            if (user && localStorage.getItem('baka_token')) {
+                const name = user.displayName || user.email;
+                box.innerHTML =
+                    '<span class="user-name"></span>' +
+                    '<button class="login" onclick="logout()">Đăng xuất</button>';
+                box.querySelector('.user-name').textContent = '♡ Xin chào, ' + name;
+            } else {
+                box.innerHTML =
+                    '<button class="login" onclick="openModal(\'login\')">Đăng nhập</button>' +
+                    '<button class="register" onclick="openModal(\'register\')">Đăng ký</button>';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('baka_token');
+            localStorage.removeItem('baka_user');
+            renderHeader();
+        }
+
+        function handleStart() {
+        if (localStorage.getItem('baka_token')) {
+            window.location.href = 'trangchu.html';
+        } else {
+            openModal('register');
+        }
+    }
+
+        // Khi mở trang: kiểm tra token còn hạn không
+        async function checkSession() {
+            const token = localStorage.getItem('baka_token');
+            if (!token) return renderHeader();
+
+            try {
+                const res = await fetch(API + '/me', {
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                if (res.ok) {
+                    const data = await res.json();// chuyển thành object
+                    localStorage.setItem('baka_user', JSON.stringify(data.user));
+                } else {
+                    logout();
+                    return;
+                }
+            } catch (e) { /* mất mạng: giữ trạng thái cũ */ }
+            renderHeader();
+        }
+
+        window.onclick = function(event) {
+            if (event.target === document.getElementById("modal")) {
+                closeModal();
+            }
+        }
+
+        checkSession();
+    </script>
+
+</body>
+</html>

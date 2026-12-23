@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lapis - AI tâm sự</title>
+
+<!-- trangchu.css: khung chung (thanh bên, màu sắc). ai.css: phần riêng của khung trò chuyện -->
+<link rel="stylesheet" href="trangchu.css">
+<link rel="stylesheet" href="ai.css">
+</head>
+
+<body>
+
+<aside class="sidebar">
+    <a class="brand" href="trangchu.html">
+        <span class="brand-icon"></span>
+        <span>lapis</span>
+    </a>
+
+    <nav class="nav">
+        <a href="trangchu.html">
+            <span class="ico">🏠</span>
+            <span>Trang chủ</span>
+        </a>
+
+        <a href="nhatky.html">
+            <span class="ico">📖</span>
+            <span>Nhật kí của tôi</span>
+        </a>
+
+        <a href="thongke.html">
+            <span class="ico">📊</span>
+            <span>Thống kê</span>
+        </a>
+
+        <a href="ai.html" class="active">
+            <span class="ico">💬</span>
+            <span>AI tâm sự</span>
+        </a>
+
+        <a href="taikhoan.html">
+            <span class="ico">👤</span>
+            <span>Tài khoản</span>
+        </a>
+    </nav>
+
+    <button class="logout" id="btnLogout" onclick="logout()" title="Đăng xuất" aria-label="Đăng xuất">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span class="txt">Đăng xuất</span>
+    </button>
+</aside>
+
+<main class="main-content">
+
+    <header class="page-head">
+        <div>
+            <h1>AI tâm sự 💬</h1>
+            <p>Kể cho lapis nghe về ngày của bạn. lapis luôn lắng nghe.</p>
+        </div>
+        <div class="head-emoji" aria-hidden="true">🌷</div>
+    </header>
+
+    <section class="card chat-card">
+
+        <div class="chat-toolbar">
+            <div class="chat-tabs" role="tablist">
+                <button type="button" class="chat-tab active" id="tabChat" data-mode="chat">💬 Tâm sự với lapis</button>
+                <button type="button" class="chat-tab" id="tabFeedback" data-mode="feedback">📮 Phản hồi với Admin</button>
+            </div>
+            <button type="button" class="btn-clear" id="btnClear">🗑️ Xóa cuộc trò chuyện</button>
+        </div>
+
+        <div class="chat-statusbar" id="chatStatus">● lapis đang online</div>
+
+        <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+
+        <div class="chat-suggest" id="chatSuggest">
+            <button type="button" class="chip">Hôm nay mình hơi mệt</button>
+            <button type="button" class="chip">Mình đang lo lắng về một chuyện</button>
+            <button type="button" class="chip">Mình muốn kể chuyện vui</button>
+        </div>
+
+        <form class="chat-form" id="chatForm">
+            <textarea
+                id="chatInput"
+                rows="1"
+                maxlength="1000"
+                placeholder="Nhập điều bạn muốn chia sẻ... (Enter để gửi, Shift+Enter xuống dòng)"
+                autocomplete="off"
+            ></textarea>
+            <button type="submit" class="btn-send" id="btnSend" aria-label="Gửi">Gửi ➤</button>
+        </form>
+
+        <p class="chat-note" id="chatNote">lapis là AI, không thay thế bác sĩ hay chuyên gia tâm lý. Nếu bạn đang gặp khủng hoảng, hãy liên hệ người thân hoặc đường dây hỗ trợ tại địa phương.</p>
+    </section>
+
+</main>
+
+<script src="ai.js"></script>
+
+<script src="admin-nav.js"></script>
+
+</body>
+</html>

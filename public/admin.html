@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lapis - Thống kê hệ thống</title>
+
+<link rel="stylesheet" href="trangchu.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+
+<aside class="sidebar">
+    <a class="brand" href="admin.html">
+        <span class="brand-icon"></span>
+        <span>lapis</span>
+    </a>
+
+    <nav class="nav">
+        <a href="admin.html" class="active">
+            <span class="ico">📊</span>
+            <span>Thống kê</span>
+        </a>
+
+        <a href="admin-feedback.html">
+            <span class="ico">📮</span>
+            <span>Xử lý phản hồi</span>
+        </a>
+
+        <a href="nhatky.html" class="exit-admin">
+            <span class="ico">↩️</span>
+            <span>Thoát quản trị</span>
+        </a>
+    </nav>
+
+    <button class="logout" id="btnLogout" onclick="logout()" title="Đăng xuất" aria-label="Đăng xuất">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span class="txt">Đăng xuất</span>
+    </button>
+</aside>
+
+<main class="main-content">
+
+    <header class="page-head">
+        <div>
+            <h1>Thống kê hệ thống 📊</h1>
+            <p>Số liệu tổng quan của toàn bộ lapis: người dùng, nhật ký, cảm xúc và phản hồi.</p>
+        </div>
+        <div class="head-emoji" aria-hidden="true">🛡️</div>
+    </header>
+
+    <div class="ad-error" id="adError" hidden></div>
+
+    <div class="ad-main-content ad-panel">
+        <div class="ad-stats" id="adStats"></div>
+
+        <div class="ad-grid">
+            <div class="card">
+                <h3 class="card-title">Bài nhật ký 7 ngày gần đây</h3>
+                <div class="ad-bars" id="adPerDay"></div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">Cảm xúc của toàn hệ thống</h3>
+                <div id="adMoods"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Người dùng viết nhiều nhất</h3>
+            <div id="adTop"></div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">Người dùng và phân quyền</h3>
+            <div class="fb-filters">
+                <input type="search" id="userSearch" placeholder="Tìm theo tên hoặc email..." autocomplete="off">
+            </div>
+            <div class="ad-table-wrap">
+                <table class="ad-table">
+                    <thead>
+                        <tr><th>Tên</th><th>Email</th><th>Số bài</th><th>Vai trò</th><th></th></tr>
+                    </thead>
+                    <tbody id="userRows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<div class="ad-toast" id="adToast"></div>
+
+<script src="admin-common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

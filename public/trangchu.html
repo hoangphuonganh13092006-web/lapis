@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lapis - Trang chủ</title>
+
+<link rel="stylesheet" href="trangchu.css">
+</head>
+
+<body>
+
+<aside class="sidebar">
+    <a class="brand" href="trangchu.html">
+        <span class="brand-icon"></span>
+        <span>lapis</span>
+    </a>
+
+    <nav class="nav">
+        <a href="trangchu.html" class="active">
+            <span class="ico">🏠</span>
+            <span>Trang chủ</span>
+        </a>
+
+        <a href="nhatky.html">
+            <span class="ico">📖</span>
+            <span>Nhật kí của tôi</span>
+        </a>
+
+        <a href="thongke.html">
+            <span class="ico">📊</span>
+            <span>Thống kê</span>
+        </a>
+
+        <a href="ai.html">
+            <span class="ico">💬</span>
+            <span>AI tâm sự</span>
+        </a>
+
+        <a href="taikhoan.html">
+            <span class="ico">👤</span>
+            <span>Tài khoản</span>
+        </a>
+    </nav>
+
+    <button class="logout" id="btnLogout" onclick="logout()" title="Đăng xuất" aria-label="Đăng xuất">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        <span class="txt">Đăng xuất</span>
+    </button>
+</aside>
+
+<main class="main-content">
+
+    <!-- LỜI CHÀO -->
+    <header class="page-head">
+        <div>
+            <h1 id="greeting">Xin chào!</h1>
+            <p id="todayText"></p>
+            <p class="tagline">Mỗi ngày là một câu chuyện đáng nhớ ♡</p>
+        </div>
+        <div class="head-emoji" aria-hidden="true">📖</div>
+    </header>
+
+    <!-- SỐ LIỆU NHANH -->
+    <section class="stats-row">
+        <div class="stat-card">
+            <div class="stat-ico">🔥</div>
+            <div>
+                <div class="stat-label">Chuỗi hiện tại</div>
+                <div class="stat-value" id="statStreak">–</div>
+                <div class="stat-sub" id="statStreakSub"></div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-ico">📅</div>
+            <div>
+                <div class="stat-label">Tổng số ngày đã ghi</div>
+                <div class="stat-value" id="statTotal">–</div>
+                <div class="stat-sub" id="statTotalSub"></div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-ico">💜</div>
+            <div>
+                <div class="stat-label">Cảm xúc nổi bật tháng này</div>
+                <div class="stat-value" id="statTopMood">–</div>
+                <div class="stat-sub" id="statTopMoodSub"></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="top-row">
+
+        <!-- CHỨC NĂNG 1: THÊM / SỬA NHẬT KÍ HÔM NAY -->
+        <section class="card diary-card">
+            <h2 class="card-title">📖 Nhật kí hôm nay</h2>
+            <div class="diary-body" id="diaryBody"></div>
+            <div class="diary-actions">
+                <a class="btn-main" id="diaryBtn" href="nhatky.html?new=1">Thêm nhật kí hôm nay</a>
+                <a class="btn-sub" id="diaryMore" href="nhatky.html?new=1" hidden>+ Viết thêm một trang</a>
+            </div>
+        </section>
+
+        <!-- CHỨC NĂNG 2: TÂM TRẠNG HÔM NAY -->
+        <section class="card">
+            <h2 class="card-title">Hôm nay bạn thấy thế nào?</h2>
+            <div class="mood-grid" id="moodGrid"></div>
+            <p class="mood-note" id="moodNote">Chạm vào một cảm xúc để bắt đầu viết nhật kí.</p>
+        </section>
+    </div>
+
+    <!-- CHỨC NĂNG 3: LỊCH MỘT TUẦN -->
+    <section class="card">
+        <div class="card-title">
+            <span>🗓️ Tuần của bạn</span>
+            <div class="week-nav">
+                <button type="button" id="prevWeek" aria-label="Tuần trước">‹</button>
+                <span class="week-range" id="weekRange"></span>
+                <button type="button" id="nextWeek" aria-label="Tuần sau">›</button>
+                <button type="button" id="thisWeek">Tuần này</button>
+            </div>
+        </div>
+        <div class="week-grid" id="weekGrid"></div>
+        <p class="legend">Biểu tượng là tâm trạng đã chọn, “✎ Có nhật kí” là ngày bạn đã viết bài. Chạm vào ngày có nhật kí để xem lại.</p>
+    </section>
+
+    <div class="bottom-row">
+
+        <!-- GỢI Ý VIẾT HÔM NAY -->
+        <section class="card prompt-card">
+            <h2 class="card-title">✨ Gợi ý viết hôm nay</h2>
+            <p class="prompt-text" id="promptText"></p>
+            <a class="btn-main" id="promptBtn" href="nhatky.html?new=1">Viết về điều này</a>
+        </section>
+
+        <!-- NHẬT KÍ GẦN ĐÂY -->
+        <section class="card">
+            <div class="card-title">
+                <span>🕘 Nhật kí gần đây</span>
+                <a class="link-all" href="nhatky.html">Xem tất cả</a>
+            </div>
+            <div class="recent-list" id="recentList"></div>
+        </section>
+    </div>
+
+</main>
+
+<script src="trangchu.js"></script>
+<script src="admin-nav.js"></script>
+
+</body>
+</html>

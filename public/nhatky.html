@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>lapis - Nhật kí của tôi</title>
+    <link rel="stylesheet" href="nhatky.css">
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <a class="brand" href="#">
+            <span class="brand-icon"></span>
+            <span>lapis</span>
+        </a>
+
+        <nav class="nav">
+            <a href="trangchu.html">
+                <span class="ico">🏠</span>
+                <span>Trang chủ</span>
+            </a>
+
+            <a href="nhatky.html" class="active">
+                <span class="ico">📖</span>
+                <span>Nhật kí của tôi</span>
+            </a>
+
+            <a href="thongke.html">
+                <span class="ico">📊</span>
+                <span>Thống kê</span>
+            </a>
+
+            <a href="ai.html">
+                <span class="ico">💬</span>
+                <span>AI tâm sự</span>
+            </a>
+
+            <a href="taikhoan.html">
+                <span class="ico">👤</span>
+                <span>Tài khoản</span>
+            </a>
+        </nav>
+
+        <button class="logout" id="btnLogout" onclick="logout()" title="Đăng xuất" aria-label="Đăng xuất">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            <span class="txt">Đăng xuất</span>
+        </button>
+    </aside>
+
+    <main class="main-content">
+        <div class="container-box">
+
+            <section class="editor-card" id="editorCard">
+                <div class="editor-top-bar">
+                    <h2 class="section-title" id="form-heading">✏️ Viết nhật kí</h2>
+                    <button type="button" class="btn-fullscreen" id="btnFullscreen" onclick="toggleFullscreen()">
+                        ⛶ Phóng to
+                    </button>
+                </div>
+
+                <label class="mood-label">Cảm xúc của bạn:</label>
+                <div class="mood-selector" id="mood-selector"></div>
+
+                <input type="text" id="entry-title" class="editor-input" placeholder="Tiêu đề nhật kí..."autocomplete="off">
+                <textarea id="entry-content" class="editor-input" placeholder="Viết nội dung nhật kí tại đây..."></textarea>
+                
+                <div class="btn-action-group">
+                    <button type="button" class="btn-save" id="btn-submit-entry" onclick="saveEntry()">Lưu nhật kí</button>
+                    <button type="button" class="btn-cancel" onclick="closeEditor()">Đóng</button>
+                </div>
+            </section>
+
+            <section class="list-card">
+<div class="list-header">
+                    <h2 class="section-title">📚 Nhật kí của tôi</h2>
+                    <button type="button" class="btn-new-entry" onclick="openNewEditor()">+ Viết trang mới</button>
+                </div>
+
+                <div class="filter-box">
+                    <input type="text" id="filter-search" class="search-input" placeholder="🔍 Tìm nhật kí cũ theo tiêu đề hoặc nội dung..." oninput="renderEntries()">
+                    <input type="date" id="filter-date" class="date-input" onchange="renderEntries()">
+                    <button type="button" class="btn-clear-filter" onclick="clearFilter()">Xóa lọc</button>
+                </div>
+
+                <div id="entries-container"></div>
+            </section>
+
+        </div>
+    </main>
+
+    <script src="nhatky.js"></script>
+    <script src="admin-nav.js"></script>
+</body>
+</html>
