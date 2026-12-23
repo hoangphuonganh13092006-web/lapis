@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import authRouter from './router/auth.js';
 import diaryRouter from './router/diary.js';
@@ -11,7 +12,7 @@ import adminRouter from './router/admin.js';
 const app = express();
 
 // Khai báo cổng chạy Backend
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Cho phép Backend nhận dữ liệu JSON
 // Giới hạn 300kb để đủ cho ảnh đại diện (đã thu nhỏ)
