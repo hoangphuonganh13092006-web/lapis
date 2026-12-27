@@ -3,6 +3,7 @@ import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 import { hoiAI } from './gemini.js';
+import { mahoa, giaiMa, chatAad, kiemTraKhoa } from './chatCrypto.js';
 
 // Đọc file .env (nếu có cài dotenv). Không có thì dùng biến môi trường của hệ thống.
 try { await import('dotenv/config'); } catch (e) { /* bỏ qua */ }
@@ -65,7 +66,11 @@ router.get('/', async (req, res) => {
                 ORDER BY id ASC
             `);
 
-        res.json({ messages: result.recordset });
+        // Giải mã nội dung tin nhắn (tin cũ chưa mã hóa vẫn hiển thị bình thường)
+        const aad = chatAad(req.user.id);
+        const messages = result.recordset.map(m => ({ ...m, content: giaiMa(m.content, aad) }));
+
+        res.json({ messages });
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: 'Lỗi máy chủ, vui lòng thử lại.' });
@@ -87,6 +92,10 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ message: `Tin nhắn tối đa ${MAX_MESSAGE_LENGTH} ký tự.` });
         }
 
+        // Chưa có khóa mã hóa thì báo lỗi sớm, để không lưu tin nhắn dạng chữ thô
+        kiemTraKhoa();
+        const aad = chatAad(req.user.id);
+
         const pool = await conn;
 
         // Lấy vài tin nhắn gần nhất để AI nhớ mạch chuyện
@@ -103,13 +112,15 @@ router.post('/', async (req, res) => {
                 ORDER BY Id ASC
             `);
 
-        const reply = await hoiAI(SYSTEM_PROMPT, past.recordset, message);
+        // Giải mã các tin nhắn cũ trước khi đưa cho AI
+        const context = past.recordset.map(m => ({ ...m, content: giaiMa(m.content, aad) }));
+        const reply = await hoiAI(SYSTEM_PROMPT, context, message);
 
         // Chỉ lưu khi AI đã trả lời được, để không có tin nhắn "mồ côi"
         await pool.request()
             .input('userId', sql.Int, req.user.id)
-            .input('userContent', sql.NVarChar(sql.MAX), message)
-            .input('aiContent', sql.NVarChar(sql.MAX), reply)
+            .input('userContent', sql.NVarChar(sql.MAX), mahoa(message, aad))
+            .input('aiContent', sql.NVarChar(sql.MAX), mahoa(reply, aad))
             .query(`
                 INSERT INTO Chat_Messages (User_Id, Role, Content) VALUES (@userId, 'user', @userContent);
                 INSERT INTO Chat_Messages (User_Id, Role, Content) VALUES (@userId, 'ai', @aiContent);
@@ -133,6 +144,13 @@ router.delete('/', async (req, res) => {
         await pool.request()
             .input('userId', sql.Int, req.user.id)
             .query('DELETE FROM Chat_Messages WHERE User_Id = @userId');
+
+        // Xóa luôn các bản tổng kết tháng/năm (bỏ qua nếu chưa tạo bảng Chat_Summaries)
+        try {
+            await pool.request()
+                .input('userId', sql.Int, req.user.id)
+                .query('DELETE FROM Chat_Summaries WHERE User_Id = @userId');
+        } catch (e) { /* chưa có bảng thì bỏ qua */ }
 
         res.json({ message: 'Đã xóa cuộc trò chuyện.' });
     } catch (error) {

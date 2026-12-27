@@ -4,8 +4,11 @@
 //   GEMINI_MODEL=gemini-3.8-flash         (tùy chọn, đổi nếu Google đổi tên model)
 
 const DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const DEFAULT_MODEL = 'gemini-3.8-flash';
-const TIMEOUT_MS = 30000;
+const DEFAULT_MODEL = 'gemini-3.5-flash';
+const TIMEOUT_MS = 60000;
+// Model dự phòng khi model chính bị quá tải (có thể đổi bằng GEMINI_FALLBACK_MODELS=a,b trong .env)
+const DEFAULT_FALLBACKS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+const cho = ms => new Promise(r => setTimeout(r, ms));
 
 // Dùng khi AI từ chối trả lời (bộ lọc an toàn), để người dùng vẫn nhận được lời quan tâm
 const FALLBACK_REPLY =
@@ -49,51 +52,50 @@ export function taoNoiDung(history, message) {
     return contents;
 }
 
-// Trả về câu trả lời của AI (chuỗi). Lỗi được ném ra kèm err.status và thông báo tiếng Việt.
-export async function hoiAI(systemPrompt, history, message) {
-    const apiKey = lamSach(process.env.GEMINI_API_KEY);
-    const model = lamSach(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
-    const base = lamSach(process.env.GEMINI_BASE_URL) || DEFAULT_BASE;
-
-    if (!apiKey) {
-        throw loi(503, 'Máy chủ chưa có khóa AI. Hãy thêm GEMINI_API_KEY vào file .env rồi chạy lại server.');
-    }
-
+// Gọi một model. Lỗi ném ra có err.status (cho client) và err.httpStatus (mã của Gemini).
+async function goiMotModel(model, apiKey, base, systemPrompt, history, message, options) {
     const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+    const generationConfig = {
+        temperature: options.temperature !== undefined ? options.temperature : 0.7,
+        maxOutputTokens: options.maxOutputTokens || 2048
+    };
+    if (options.json) generationConfig.responseMimeType = 'application/json';
 
     try {
         let res;
         try {
             res = await fetch(url, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
                 body: JSON.stringify({
                     system_instruction: { parts: [{ text: systemPrompt }] },
                     contents: taoNoiDung(history, message),
-                    generationConfig: { temperature: 0.7, maxOutputTokens: 2048 }
+                    generationConfig
                 }),
                 signal: controller.signal
             });
         } catch (e) {
-            console.log('[AI] Không kết nối được tới Gemini:', e.name === 'AbortError' ? 'quá thời gian chờ' : e.message);
-            throw loi(502, e.name === 'AbortError'
+            console.log(`[AI] (${model}) không kết nối được:`, e.name === 'AbortError' ? 'quá thời gian chờ' : e.message);
+            const err = loi(502, e.name === 'AbortError'
                 ? 'AI phản hồi quá lâu, bạn thử lại nhé.'
                 : 'Không kết nối được tới dịch vụ AI. Hãy kiểm tra mạng rồi thử lại.');
+            err.httpStatus = 503; // coi như tạm thời: cho phép thử lại / đổi model
+            throw err;
         }
 
         if (!res.ok) {
             const text = await res.text();
             let chiTiet = '';
             try { chiTiet = JSON.parse(text).error.message || ''; } catch (e) { /* không phải JSON */ }
-            console.log('[AI] Gemini trả về lỗi', res.status, (chiTiet || text).slice(0, 300));
+            console.log(`[AI] Gemini (${model}) trả về lỗi`, res.status, (chiTiet || text).slice(0, 300));
 
             let thongBao = 'AI đang gặp sự cố, bạn thử lại sau nhé.';
-            if (res.status === 429) {
+            if (res.status === 503) {
+                thongBao = 'AI đang quá tải, bạn thử lại sau ít phút nhé.';
+            } else if (res.status === 429) {
                 thongBao = 'AI đang quá tải hoặc đã hết lượt miễn phí. Bạn thử lại sau ít phút nhé.';
             } else if (res.status === 404) {
                 thongBao = 'Tên mô hình AI không hợp lệ. Hãy kiểm tra GEMINI_MODEL trong file .env.';
@@ -102,7 +104,9 @@ export async function hoiAI(systemPrompt, history, message) {
             } else if (res.status === 400) {
                 thongBao = 'Yêu cầu gửi tới AI không hợp lệ. Hãy xem dòng [AI] trong cửa sổ terminal.';
             }
-            throw loi(502, thongBao);
+            const err = loi(502, thongBao);
+            err.httpStatus = res.status;
+            throw err;
         }
 
         const data = await res.json();
@@ -122,12 +126,50 @@ export async function hoiAI(systemPrompt, history, message) {
             || (ungVien && BLOCK_REASONS.includes(ungVien.finishReason));
         if (biChan) {
             console.log('[AI] Gemini từ chối trả lời (bộ lọc an toàn):', biChan);
+            if (options.json) throw loi(502, 'AI không thể tổng hợp nội dung này. Bạn thử lại sau nhé.');
             return FALLBACK_REPLY;
         }
 
-        console.log('[AI] Gemini trả về rỗng:', JSON.stringify(data).slice(0, 300));
+        console.log('[AI] Gemini trả về rỗng.');
         throw loi(502, 'AI chưa trả lời được, bạn thử lại nhé.');
     } finally {
         clearTimeout(timer);
     }
+}
+
+// Trả về câu trả lời của AI (chuỗi). Tự thử lại khi quá tải và tự đổi sang model dự phòng.
+// options (không bắt buộc): { json: true, maxOutputTokens: 4096, temperature: 0.5 }
+export async function hoiAI(systemPrompt, history, message, options = {}) {
+    const apiKey = lamSach(process.env.GEMINI_API_KEY);
+    const base = lamSach(process.env.GEMINI_BASE_URL) || DEFAULT_BASE;
+    const chinh = lamSach(process.env.GEMINI_MODEL) || DEFAULT_MODEL;
+    const duPhong = lamSach(process.env.GEMINI_FALLBACK_MODELS)
+        ? lamSach(process.env.GEMINI_FALLBACK_MODELS).split(',').map(lamSach).filter(Boolean)
+        : DEFAULT_FALLBACKS;
+    const danhSach = [...new Set([chinh, ...duPhong])];
+
+    if (!apiKey) {
+        throw loi(503, 'Máy chủ chưa có khóa AI. Hãy thêm GEMINI_API_KEY vào file .env rồi chạy lại server.');
+    }
+
+    let loiDau = null;
+    for (let i = 0; i < danhSach.length; i++) {
+        const model = danhSach[i];
+        // Model chính được thử 2 lần (nghỉ 1,5 giây), model dự phòng 1 lần
+        const soLan = i === 0 ? 2 : 1;
+
+        for (let lan = 1; lan <= soLan; lan++) {
+            try {
+                return await goiMotModel(model, apiKey, base, systemPrompt, history, message, options);
+            } catch (err) {
+                if (!loiDau) loiDau = err;
+                const h = err.httpStatus;
+                if (h === 401 || h === 403 || h === 400) throw err; // lỗi khóa/yêu cầu: đổi model cũng vô ích
+                const tamThoi = h === 503 || h === 429 || h === 500;
+                if (tamThoi && lan < soLan) { await cho(1500); continue; }
+                break; // sang model kế tiếp (gồm cả lỗi 404 sai tên model)
+            }
+        }
+    }
+    throw loiDau;
 }

@@ -17,7 +17,7 @@ function ngayHopLe(s) {
     return !isNaN(d) && d.toISOString().slice(0, 10) === s;
 }
 
-// Lấy bài nhật ký kèm cảm xúc của ngày đó (JOIN với Daily_Moods)
+// Lấy bài nhật ký kèm cảm xúc của ngày đó (JOIN với Daily_Moods) kiểu lấy id ,tiêu đề,nội dung,thời gian ngày tạo ngày sửa
 const SELECT_ENTRIES = `
     SELECT
         e.Id AS id,
@@ -28,12 +28,26 @@ const SELECT_ENTRIES = `
         CASE WHEN e.Updated_At IS NULL THEN NULL
              ELSE CONVERT(varchar(10), e.Updated_At, 103) + ' ' + CONVERT(varchar(5), e.Updated_At, 108)
         END AS lastEdited,
-        m.Mood AS mood
+        COALESCE(e.Mood, m.Mood) AS mood   -- mỗi bài giữ cảm xúc riêng; bài cũ chưa có thì lấy cảm xúc của ngày
     FROM Diary_Entries e
     LEFT JOIN Daily_Moods m
         ON m.User_Id = e.User_Id AND m.Mood_Date = e.Entry_Date
     WHERE e.User_Id = @userId
 `;
+
+// Cảm xúc của ngày (dùng cho Thống kê) = cảm xúc của bài viết CUỐI CÙNG trong ngày đó.
+// Các bài trước đó vẫn giữ nguyên cảm xúc riêng trong Diary_Entries.Mood.
+async function capNhatCamXucNgay(pool, userId, date) {
+    const r = await pool.request()
+        .input('userId', sql.Int, userId)
+        .input('date', sql.VarChar(10), date)
+        .query(`
+            SELECT TOP 1 Mood FROM Diary_Entries
+            WHERE User_Id = @userId AND Entry_Date = @date AND Mood IS NOT NULL
+            ORDER BY Created_At DESC, Id DESC
+        `);
+    if (r.recordset.length > 0) await luuCamXuc(pool, userId, date, r.recordset[0].Mood);
+}
 
 // Mỗi người chỉ có 1 cảm xúc / ngày: có rồi thì cập nhật, chưa có thì thêm
 async function luuCamXuc(pool, userId, date, mood) {
@@ -114,15 +128,16 @@ router.post('/', async (req, res) => {
             .input('entryDate', sql.VarChar(10), entryDate)
             .input('title', sql.NVarChar(255), title)
             .input('content', sql.NVarChar(sql.MAX), content)
+            .input('mood', sql.VarChar(20), mood)
             .query(`
-                INSERT INTO Diary_Entries (User_Id, Entry_Date, Title, Content)
+                INSERT INTO Diary_Entries (User_Id, Entry_Date, Title, Content, Mood)
                 OUTPUT INSERTED.Id AS id,
                        CONVERT(varchar(10), INSERTED.Entry_Date, 23) AS entryDate
-                VALUES (@userId, ISNULL(@entryDate, CAST(SYSDATETIME() AS DATE)), @title, @content)
+                VALUES (@userId, ISNULL(@entryDate, CAST(SYSDATETIME() AS DATE)), @title, @content, @mood)
             `);
 
         const { id, entryDate: ngay } = inserted.recordset[0];
-        await luuCamXuc(pool, req.user.id, ngay, mood);
+        await capNhatCamXucNgay(pool, req.user.id, ngay);
 
         const entry = await layMotBai(pool, req.user.id, id);
         res.status(201).json({ message: 'Đã lưu nhật kí mới!', entry });
@@ -160,9 +175,10 @@ router.put('/:id', async (req, res) => {
             .input('userId', sql.Int, req.user.id)
             .input('title', sql.NVarChar(255), title)
             .input('content', sql.NVarChar(sql.MAX), content)
+            .input('mood', sql.VarChar(20), mood)
             .query(`
                 UPDATE Diary_Entries
-                SET Title = @title, Content = @content, Updated_At = SYSDATETIME()
+                SET Title = @title, Content = @content, Mood = @mood, Updated_At = SYSDATETIME()
                 OUTPUT CONVERT(varchar(10), INSERTED.Entry_Date, 23) AS entryDate
                 WHERE Id = @id AND User_Id = @userId
             `);
@@ -171,7 +187,7 @@ router.put('/:id', async (req, res) => {
             return res.status(404).json({ message: 'Không tìm thấy bài nhật ký.' });
         }
 
-        await luuCamXuc(pool, req.user.id, updated.recordset[0].entryDate, mood);
+        await capNhatCamXucNgay(pool, req.user.id, updated.recordset[0].entryDate);
 
         const entry = await layMotBai(pool, req.user.id, id);
         res.json({ message: 'Đã cập nhật nhật kí!', entry });
@@ -193,11 +209,18 @@ router.delete('/:id', async (req, res) => {
         const result = await pool.request()
             .input('id', sql.Int, id)
             .input('userId', sql.Int, req.user.id)
-            .query('DELETE FROM Diary_Entries WHERE Id = @id AND User_Id = @userId');
+            .query(`
+                DELETE FROM Diary_Entries
+                OUTPUT CONVERT(varchar(10), DELETED.Entry_Date, 23) AS entryDate
+                WHERE Id = @id AND User_Id = @userId
+            `);
 
-        if (result.rowsAffected[0] === 0) {
+        if (result.recordset.length === 0) {
             return res.status(404).json({ message: 'Không tìm thấy bài nhật ký.' });
         }
+
+        // Xóa bài cuối ngày thì cảm xúc của ngày quay về bài còn lại gần nhất
+        await capNhatCamXucNgay(pool, req.user.id, result.recordset[0].entryDate);
 
         res.json({ message: 'Đã xóa nhật kí.' });
     } catch (error) {
