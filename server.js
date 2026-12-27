@@ -1,18 +1,18 @@
-import 'dotenv/config';
 import express from 'express';
 import authRouter from './router/auth.js';
 import diaryRouter from './router/diary.js';
 import statsRouter from './router/stats.js';
 import accountRouter from './router/account.js';
 import chatRouter from './router/chat.js';
+import insightRouter from './router/insight.js';
 import feedbackRouter from './router/feedback.js';
 import adminRouter from './router/admin.js';
-
+import summaryRouter from './router/summary.js';
 // Khởi tạo ứng dụng Express
 const app = express();
 
 // Khai báo cổng chạy Backend
-const PORT = process.env.PORT || 3000;
+const PORT = 3000;
 
 // Cho phép Backend nhận dữ liệu JSON
 // Giới hạn 300kb để đủ cho ảnh đại diện (đã thu nhỏ)
@@ -43,7 +43,9 @@ app.use('/api/account', accountRouter);
 
 // API trò chuyện với AI
 app.use('/api/chat', chatRouter);
-
+app.use('/api/summary', summaryRouter);
+//api thống kê ai
+app.use('/api/insight', insightRouter);
 // API phản hồi của người dùng gửi cho admin
 app.use('/api/feedback', feedbackRouter);
 
