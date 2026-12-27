@@ -28,14 +28,14 @@ const PROMPTS = [
 ];
 
 // Chưa đăng nhập thì đưa về trang đăng nhập
-if (!localStorage.getItem('baka_token')) {
+if (!sessionStorage.getItem('baka_token')) {
     window.location.href = 'index.html';
 }
 
 /* ---------- Tiện ích ---------- */
 function getUser() {
     try {
-        return JSON.parse(localStorage.getItem('baka_user'));
+        return JSON.parse(sessionStorage.getItem('baka_user'));
     } catch (e) { return null; }
 }
 const user = getUser();
@@ -67,7 +67,7 @@ async function api(url, method = 'GET', body) {
         method,
         headers: {
             'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + localStorage.getItem('baka_token')
+            Authorization: 'Bearer ' + sessionStorage.getItem('baka_token')
         },
         body: body ? JSON.stringify(body) : undefined
     });
@@ -86,8 +86,8 @@ async function api(url, method = 'GET', body) {
 }
 
 function clearSession() {
-    localStorage.removeItem('baka_token');
-    localStorage.removeItem('baka_user');
+    sessionStorage.removeItem('baka_token');
+    sessionStorage.removeItem('baka_user');
     window.location.href = 'index.html';
 }
 

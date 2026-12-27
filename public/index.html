@@ -498,15 +498,15 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(body)
                 });
-                const data = await res.json();
+                const data = await res.json();// backend gửi về qua /login /register
 
                 if (!res.ok) {
                     setMessage(data.message || 'Có lỗi xảy ra.', 'error');
                     return;
                 }
 
-                localStorage.setItem('baka_token', data.token);// lưu token vào khóa baka token
-                localStorage.setItem('baka_user', JSON.stringify(data.user)); //chuyển ôbject thành string lưu vào khóa baka user
+                sessionStorage.setItem('baka_token', data.token);// lưu token vào khóa baka token
+                sessionStorage.setItem('baka_user', JSON.stringify(data.user)); //chuyển ôbject thành string lưu vào khóa baka user
 
                 setMessage(data.message, 'success');
                 setTimeout(() => {
@@ -524,7 +524,7 @@
         /* ---------- Trạng thái đăng nhập ---------- */
         function getUser() {
             try {
-                return JSON.parse(localStorage.getItem('baka_user'));
+                return JSON.parse(sessionStorage.getItem('baka_user'));// chuyễn json thành object
             } catch (e) {
                 return null;
             }
@@ -534,7 +534,7 @@
             const box = document.getElementById("header-buttons");
             const user = getUser();
 
-            if (user && localStorage.getItem('baka_token')) {
+            if (user && sessionStorage.getItem('baka_token')) {
                 const name = user.displayName || user.email;
                 box.innerHTML =
                     '<span class="user-name"></span>' +
@@ -548,13 +548,13 @@
         }
 
         function logout() {
-            localStorage.removeItem('baka_token');
-            localStorage.removeItem('baka_user');
+            sessionStorage.removeItem('baka_token');
+            sessionStorage.removeItem('baka_user');
             renderHeader();
         }
 
         function handleStart() {
-        if (localStorage.getItem('baka_token')) {
+        if (sessionStorage.getItem('baka_token')) {
             window.location.href = 'trangchu.html';
         } else {
             openModal('register');
@@ -563,7 +563,7 @@
 
         // Khi mở trang: kiểm tra token còn hạn không
         async function checkSession() {
-            const token = localStorage.getItem('baka_token');
+            const token = sessionStorage.getItem('baka_token');
             if (!token) return renderHeader();
 
             try {
@@ -572,7 +572,7 @@
                 });
                 if (res.ok) {
                     const data = await res.json();// chuyển thành object
-                    localStorage.setItem('baka_user', JSON.stringify(data.user));
+                    sessionStorage.setItem('baka_user', JSON.stringify(data.user));
                 } else {
                     logout();
                     return;

@@ -13,13 +13,13 @@ let loadedEntries = [];   // danh sách bài đang hiển thị (lấy từ serv
 let renderCounter = 0;    // để bỏ qua kết quả tìm kiếm cũ khi gõ nhanh
 
 // Chưa đăng nhập thì đưa về trang đăng nhập
-if (!localStorage.getItem('baka_token')) {
+if (!sessionStorage.getItem('baka_token')) {
     window.location.href = 'index.html';
 }
 
 /* ---------- Gọi API (tự gắn token) ---------- */
 async function api(url, method = 'GET', body) {
-    const token = localStorage.getItem('baka_token');
+    const token = sessionStorage.getItem('baka_token');
 
     const res = await fetch(url, {
         method,
@@ -34,8 +34,8 @@ async function api(url, method = 'GET', body) {
     try { data = await res.json(); } catch (e) { /* không có nội dung */ }
 
     if (res.status === 401) {
-        localStorage.removeItem('baka_token');
-        localStorage.removeItem('baka_user');
+        sessionStorage.removeItem('baka_token');
+        sessionStorage.removeItem('baka_user');
         window.location.href = 'index.html';
         throw new Error(data.message || 'Hết phiên đăng nhập.');
     }
@@ -247,8 +247,8 @@ function escapeHtml(text) {
 
 function logout() {
     if (confirm("Bạn có muốn đăng xuất không?")) {
-        localStorage.removeItem('baka_token');
-        localStorage.removeItem('baka_user');
+        sessionStorage.removeItem('baka_token');
+        sessionStorage.removeItem('baka_user');
         window.location.href = "index.html";
     }
 }

@@ -2,13 +2,13 @@
 // 1. KIỂM TRA ĐĂNG NHẬP + GỌI API
 // =========================================
 
-if (!localStorage.getItem("baka_token")) {
+if (!sessionStorage.getItem("baka_token")) {
     window.location.href = "index.html";
 }
 
 function clearSession() {
-    localStorage.removeItem("baka_token");
-    localStorage.removeItem("baka_user");
+    sessionStorage.removeItem("baka_token");
+    sessionStorage.removeItem("baka_user");
     window.location.href = "index.html";
 }
 
@@ -17,7 +17,7 @@ async function api(url, method, body) {
         method: method || "GET",
         headers: {
             "Content-Type": "application/json",
-            Authorization: "Bearer " + localStorage.getItem("baka_token")
+            Authorization: "Bearer " + sessionStorage.getItem("baka_token")
         },
         body: body ? JSON.stringify(body) : undefined
     });
@@ -42,7 +42,7 @@ async function api(url, method, body) {
 
 function getStoredUser() {
     try {
-        return JSON.parse(localStorage.getItem("baka_user"));
+        return JSON.parse(sessionStorage.getItem("baka_user"));
     } catch (e) {
         return null;
     }
@@ -51,7 +51,7 @@ function getStoredUser() {
 let currentUser = getStoredUser() || { id: null, email: "", displayName: "" };
 
 function saveStoredUser() {
-    localStorage.setItem("baka_user", JSON.stringify({
+    sessionStorage.setItem("baka_user", JSON.stringify({
         id: currentUser.id,
         email: currentUser.email,
         displayName: currentUser.displayName

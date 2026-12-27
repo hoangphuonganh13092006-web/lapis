@@ -23,7 +23,7 @@ const state = {
 };
 
 // Chưa đăng nhập thì đưa về trang đăng nhập
-if (!localStorage.getItem("baka_token")) {
+if (!sessionStorage.getItem("baka_token")) {
   window.location.href = "index.html";
 }
 
@@ -46,8 +46,8 @@ const fmtDate = key => {
 
 /* ---------- Dữ liệu (lấy từ server) ---------- */
 function clearSessionAndGoLogin() {
-  localStorage.removeItem("baka_token");
-  localStorage.removeItem("baka_user");
+  sessionStorage.removeItem("baka_token");
+  sessionStorage.removeItem("baka_user");
   window.location.href = "index.html";
 }
 
@@ -55,7 +55,7 @@ async function loadEntries() {
   const note = document.getElementById("dayDetail");
   try {
     const res = await fetch("/api/stats/moods", {
-      headers: { Authorization: "Bearer " + localStorage.getItem("baka_token") },
+      headers: { Authorization: "Bearer " + sessionStorage.getItem("baka_token") },
     });// gửi backend kèm token
 
     if (res.status === 401) {

@@ -1,5 +1,5 @@
 // Chưa đăng nhập thì đưa về trang đăng nhập
-if (!localStorage.getItem('baka_token')) {
+if (!sessionStorage.getItem('baka_token')) {
     window.location.href = 'index.html';
 }
 
@@ -14,9 +14,9 @@ const MOODS = [
 
 /* ---------- Gọi API (tự gắn token) ---------- */
 function clearSession() {
-    localStorage.removeItem('baka_token');
-    localStorage.removeItem('baka_user');
-    localStorage.removeItem('baka_role');
+    sessionStorage.removeItem('baka_token');
+    sessionStorage.removeItem('baka_user');
+    sessionStorage.removeItem('baka_role');
     window.location.href = 'index.html';
 }
 
@@ -29,7 +29,7 @@ async function api(url, method, body) {
         method: method || 'GET',
         headers: {
             'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + localStorage.getItem('baka_token')
+            Authorization: 'Bearer ' + sessionStorage.getItem('baka_token')
         },
         body: body ? JSON.stringify(body) : undefined
     });

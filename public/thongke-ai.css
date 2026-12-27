@@ -1,0 +1,182 @@
+/* =========================================================
+   BAKA – Khu vực "AI phân tích cảm xúc" trong trang Thống kê
+   Chỉ dùng class bắt đầu bằng .ai-ins nên không ảnh hưởng phần cũ.
+   ========================================================= */
+
+.ai-ins {
+    margin-top: 24px;
+    padding: 26px 28px;
+    background: white;
+    border: 1px solid #f2e3f5;
+    border-radius: 24px;
+    box-shadow: 0 10px 30px #ebd4f540;
+    color: #49364f;
+    font-family: inherit;
+}
+
+.ai-ins * { box-sizing: border-box; }
+
+.ai-ins-kicker {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #b07be0;
+    text-transform: uppercase;
+}
+
+.ai-ins-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.ai-ins-head h2 {
+    margin: 0;
+    font-size: 22px;
+    color: #684a75;
+}
+
+.ai-ins-head p {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: #8a7a94;
+}
+
+.ai-ins-btn {
+    padding: 12px 22px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f7a8d6, #b79cf0);
+    color: white;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+    white-space: nowrap;
+}
+
+.ai-ins-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px #b79cf055;
+}
+
+.ai-ins-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.ai-ins-range {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #a798b3;
+}
+
+.ai-ins-range b { color: #845299; }
+
+.ai-ins-body { margin-top: 18px; }
+
+/* --- Trạng thái --- */
+.ai-ins-note {
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: #fbf3fd;
+    color: #8a7a94;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.ai-ins-note.warn { background: #fff7e6; color: #8a6a1f; border: 1px dashed #f0d9a0; }
+.ai-ins-note.error { background: #fff0f2; color: #c0394d; border: 1px solid #f5c2cb; }
+
+.ai-ins-loading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    border-radius: 16px;
+    background: #fbf3fd;
+    color: #845299;
+    font-size: 14px;
+}
+
+.ai-ins-dots { display: flex; gap: 5px; }
+
+.ai-ins-dots span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #b79cf0;
+    animation: aiInsBounce 1.2s infinite ease-in-out;
+}
+
+.ai-ins-dots span:nth-child(2) { animation-delay: 0.15s; }
+.ai-ins-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes aiInsBounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* --- Kết quả --- */
+.ai-ins-result { display: flex; flex-direction: column; gap: 16px; }
+
+.ai-ins-block {
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: #fffafd;
+    border: 1px solid #f6e9f9;
+}
+
+.ai-ins-block h3 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: #684a75;
+}
+
+.ai-ins-block p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.ai-ins-block p + p { margin-top: 8px; }
+
+.ai-ins-block.comment { background: #f6ecfb; border-color: #ebd4f5; }
+.ai-ins-block.question { background: #fff0f7; border-color: #fbd9ea; }
+.ai-ins-block.suggest { background: #eefaf2; border-color: #d3efdc; }
+
+.ai-ins-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+.ai-ins-chip {
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #49364f;
+    border: 1px solid transparent;
+}
+
+.ai-ins-list {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.ai-ins-list li + li { margin-top: 4px; }
+
+.ai-ins-foot {
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #a798b3;
+    text-align: center;
+}
+
+@media (max-width: 800px) {
+    .ai-ins { padding: 20px 16px; }
+    .ai-ins-btn { width: 100%; }
+}

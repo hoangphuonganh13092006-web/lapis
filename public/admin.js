@@ -95,7 +95,7 @@ async function loadStats() {
 ===================================================== */
 let userTimer;
 const myId = (function () {
-    try { return JSON.parse(localStorage.getItem('baka_user')).id; } catch (e) { return null; }
+    try { return JSON.parse(sessionStorage.getItem('baka_user')).id; } catch (e) { return null; }
 })();
 
 async function loadUsers() {
