@@ -123,8 +123,8 @@ router.post('/', async (req, res) => {
         // Chỉ lưu khi AI đã trả lời được, để không có tin nhắn "mồ côi"
         await pool.query(
             `
-                INSERT INTO chat_messages (user_id, role, content) VALUES ($1, 'user', $2);
-                INSERT INTO chat_messages (user_id, role, content) VALUES ($1, 'ai', $3);
+                INSERT INTO chat_messages (user_id, role, content)
+                VALUES ($1, 'user', $2), ($1, 'ai', $3)
             `,
             [req.user.id, encUser, encAi]
         );
