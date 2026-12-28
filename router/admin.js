@@ -230,22 +230,22 @@ router.post('/feedback/:id/reply', async (req, res) => {
         );
         if (!co.rows[0]) return res.status(404).json({ message: 'Không tìm thấy phản hồi.' });
 
-        await pool.query(
-    `
-        INSERT INTO feedback_messages (thread_id, sender, content)
-        VALUES ($1, 'admin', $2)
-    `,
-    [threadId, content]
-);
-
 await pool.query(
-    `
-        UPDATE feedback_threads
-        SET updated_at = NOW()
-        WHERE id = $1
-    `,
-    [threadId]
-);
+            `
+                INSERT INTO feedback_messages (thread_id, sender, content)
+                VALUES ($1, 'admin', $2)
+            `,
+            [id, message]
+        );
+
+        await pool.query(
+            `
+                UPDATE feedback_threads
+                SET updated_at = NOW()
+                WHERE id = $1
+            `,
+            [id]
+        );
 
         res.status(201).json(await layThread(pool, id));
     } catch (error) {
