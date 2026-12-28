@@ -85,12 +85,21 @@ router.post('/', async (req, res) => {
             batDau = true; // admin đã xử lý xong, người dùng nhắn tiếp thì mở lại
         }
 
-        await pool.query(
+       await pool.query(
             `
-                INSERT INTO feedback_messages (thread_id, sender, content) VALUES ($1, 'user', $2);
-                UPDATE feedback_threads SET status = 'open', updated_at = NOW() WHERE id = $1;
+                INSERT INTO feedback_messages (thread_id, sender, content)
+                VALUES ($1, 'user', $2)
             `,
             [thread.id, message]
+        );
+
+        await pool.query(
+            `
+                UPDATE feedback_threads
+                SET status = 'open', updated_at = NOW()
+                WHERE id = $1
+            `,
+            [thread.id]
         );
 
         if (batDau) {
