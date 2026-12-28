@@ -1,5 +1,4 @@
 import express from 'express';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 import { hoiAI } from './gemini.js';
@@ -49,26 +48,27 @@ CÂU HỎI NGOÀI LỀ
 router.get('/', async (req, res) => {
     try {
         const pool = await conn;
-        const result = await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .input('n', sql.Int, HISTORY_LIMIT)
-            .query(`
+        const result = await pool.query(
+            `
                 SELECT id, role, content, time FROM (
-                    SELECT TOP (@n)
-                        Id AS id,
-                        Role AS role,
-                        Content AS content,
-                        CONVERT(varchar(5), Created_At, 108) AS time
-                    FROM Chat_Messages
-                    WHERE User_Id = @userId
-                    ORDER BY Id DESC
+                    SELECT
+                        id AS id,
+                        role AS role,
+                        content AS content,
+                        TO_CHAR(created_at, 'HH24:MI') AS time
+                    FROM chat_messages
+                    WHERE user_id = $1
+                    ORDER BY id DESC
+                    LIMIT $2
                 ) t
                 ORDER BY id ASC
-            `);
+            `,
+            [req.user.id, HISTORY_LIMIT]
+        );
 
         // Giải mã nội dung tin nhắn (tin cũ chưa mã hóa vẫn hiển thị bình thường)
         const aad = chatAad(req.user.id);
-        const messages = result.recordset.map(m => ({ ...m, content: giaiMa(m.content, aad) }));
+        const messages = result.rows.map(m => ({ ...m, content: giaiMa(m.content, aad) }));
 
         res.json({ messages });
     } catch (error) {
@@ -79,7 +79,7 @@ router.get('/', async (req, res) => {
 
 /* ---------- POST /api/chat ----------
    Body: { message: "..." }  ->  { reply: "..." }
-   Lưu cả tin nhắn của người dùng và câu trả lời của AI vào bảng Chat_Messages.
+   Lưu cả tin nhắn của người dùng và câu trả lời của AI vào bảng chat_messages.
 */
 router.post('/', async (req, res) => {
     try {
@@ -99,32 +99,35 @@ router.post('/', async (req, res) => {
         const pool = await conn;
 
         // Lấy vài tin nhắn gần nhất để AI nhớ mạch chuyện
-        const past = await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .input('n', sql.Int, CONTEXT_MESSAGES)
-            .query(`
+        const past = await pool.query(
+            `
                 SELECT role, content FROM (
-                    SELECT TOP (@n) Id, Role AS role, Content AS content
-                    FROM Chat_Messages
-                    WHERE User_Id = @userId
-                    ORDER BY Id DESC
+                    SELECT id, role AS role, content AS content
+                    FROM chat_messages
+                    WHERE user_id = $1
+                    ORDER BY id DESC
+                    LIMIT $2
                 ) t
-                ORDER BY Id ASC
-            `);
+                ORDER BY id ASC
+            `,
+            [req.user.id, CONTEXT_MESSAGES]
+        );
 
         // Giải mã các tin nhắn cũ trước khi đưa cho AI
-        const context = past.recordset.map(m => ({ ...m, content: giaiMa(m.content, aad) }));
+        const context = past.rows.map(m => ({ ...m, content: giaiMa(m.content, aad) }));
         const reply = await hoiAI(SYSTEM_PROMPT, context, message);
 
+        const encUser = mahoa(message, aad);
+        const encAi = mahoa(reply, aad);
+
         // Chỉ lưu khi AI đã trả lời được, để không có tin nhắn "mồ côi"
-        await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .input('userContent', sql.NVarChar(sql.MAX), mahoa(message, aad))
-            .input('aiContent', sql.NVarChar(sql.MAX), mahoa(reply, aad))
-            .query(`
-                INSERT INTO Chat_Messages (User_Id, Role, Content) VALUES (@userId, 'user', @userContent);
-                INSERT INTO Chat_Messages (User_Id, Role, Content) VALUES (@userId, 'ai', @aiContent);
-            `);
+        await pool.query(
+            `
+                INSERT INTO chat_messages (user_id, role, content) VALUES ($1, 'user', $2);
+                INSERT INTO chat_messages (user_id, role, content) VALUES ($1, 'ai', $3);
+            `,
+            [req.user.id, encUser, encAi]
+        );
 
         res.json({ reply });
     } catch (error) {
@@ -141,15 +144,17 @@ router.post('/', async (req, res) => {
 router.delete('/', async (req, res) => {
     try {
         const pool = await conn;
-        await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .query('DELETE FROM Chat_Messages WHERE User_Id = @userId');
+        await pool.query(
+            'DELETE FROM chat_messages WHERE user_id = $1',
+            [req.user.id]
+        );
 
-        // Xóa luôn các bản tổng kết tháng/năm (bỏ qua nếu chưa tạo bảng Chat_Summaries)
+        // Xóa luôn các bản tổng kết tháng/năm (bỏ qua nếu chưa tạo bảng chat_summaries)
         try {
-            await pool.request()
-                .input('userId', sql.Int, req.user.id)
-                .query('DELETE FROM Chat_Summaries WHERE User_Id = @userId');
+            await pool.query(
+                'DELETE FROM chat_summaries WHERE user_id = $1',
+                [req.user.id]
+            );
         } catch (e) { /* chưa có bảng thì bỏ qua */ }
 
         res.json({ message: 'Đã xóa cuộc trò chuyện.' });

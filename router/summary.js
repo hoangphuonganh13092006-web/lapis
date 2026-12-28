@@ -1,9 +1,8 @@
 import express from 'express';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 import { hoiAI } from './gemini.js';
-import { mahoa, giaiMa, giaiMaHopLe, chatAad, kiemTraKhoa } from './chatCrypto.js';
+import { mahoa, giaiMaHopLe, chatAad, kiemTraKhoa } from './chatCrypto.js';
 
 // Đọc file .env (nếu có cài dotenv). Không có thì dùng biến môi trường của hệ thống.
 try { await import('dotenv/config'); } catch (e) { /* bỏ qua */ }
@@ -128,10 +127,10 @@ function docKy(type, key) {
     throw loi(400, 'Loại tổng kết không hợp lệ.');
 }
 
-// Lỗi "chưa tạo bảng Chat_Summaries" -> thông báo dễ hiểu
+// Lỗi "chưa tạo bảng chat_summaries" -> thông báo dễ hiểu (PostgreSQL: 42P01 = undefined_table)
 function bienLoiBang(error) {
-    if (error && error.number === 208 && /Chat_Summaries/i.test(error.message || '')) {
-        return loi(503, 'Chưa tạo bảng Chat_Summaries trong database. Hãy chạy file tong_ket_chat.sql rồi thử lại.');
+    if (error && error.code === '42P01') {
+        return loi(503, 'Chưa tạo bảng chat_summaries trong database. Hãy chạy file tong_ket_chat.sql rồi thử lại.');
     }
     return error;
 }
@@ -216,35 +215,33 @@ function chuanHoa(type, obj, vanBanGoc) {
 }
 
 async function layChuKy(pool, userId, ky) {
-    const r = await pool.request()
-        .input('userId', sql.Int, userId)
-        .input('start', sql.VarChar(10), ky.start)
-        .input('end', sql.VarChar(10), ky.end)
-        .query(`
-            SELECT COUNT(*) AS total,
-                   SUM(CASE WHEN Role = 'user' THEN 1 ELSE 0 END) AS userCount,
-                   MAX(Id) AS lastId
-            FROM Chat_Messages
-            WHERE User_Id = @userId
-              AND Created_At >= CAST(@start AS date)
-              AND Created_At <  CAST(@end AS date)
-        `);
-    const row = r.recordset[0];
+    const r = await pool.query(
+        `
+            SELECT COUNT(*)::int AS total,
+                   COALESCE(SUM(CASE WHEN role = 'user' THEN 1 ELSE 0 END), 0)::int AS "userCount",
+                   COALESCE(MAX(id), 0)::int AS "lastId"
+            FROM chat_messages
+            WHERE user_id = $1
+              AND created_at >= $2::date
+              AND created_at <  $3::date
+        `,
+        [userId, ky.start, ky.end]
+    );
+    const row = r.rows[0];
     return { total: row.total || 0, userCount: row.userCount || 0, lastId: row.lastId || 0 };
 }
 
 async function layBanLuu(pool, userId, ky) {
-    const r = await pool.request()
-        .input('userId', sql.Int, userId)
-        .input('type', sql.VarChar(10), ky.type)
-        .input('key', sql.VarChar(10), ky.key)
-        .query(`
-            SELECT Content, Msg_Count, Last_Msg_Id,
-                   CONVERT(varchar(16), Updated_At, 120) AS updatedAt
-            FROM Chat_Summaries
-            WHERE User_Id = @userId AND Period_Type = @type AND Period_Key = @key
-        `);
-    return r.recordset[0] || null;
+    const r = await pool.query(
+        `
+            SELECT content, msg_count, last_msg_id,
+                   TO_CHAR(updated_at, 'YYYY-MM-DD HH24:MI') AS "updatedAt"
+            FROM chat_summaries
+            WHERE user_id = $1 AND period_type = $2 AND period_key = $3
+        `,
+        [userId, ky.type, ky.key]
+    );
+    return r.rows[0] || null;
 }
 
 function aadTongKet(userId, ky) {
@@ -252,7 +249,7 @@ function aadTongKet(userId, ky) {
 }
 
 function giaiMaBanLuu(saved, userId, ky) {
-    const { text, ok } = giaiMaHopLe(saved.Content, aadTongKet(userId, ky));
+    const { text, ok } = giaiMaHopLe(saved.content, aadTongKet(userId, ky));
     if (!ok) return null;
     try { return JSON.parse(text); } catch (e) { return null; }
 }
@@ -265,28 +262,30 @@ router.get('/periods', async (req, res) => {
         const userId = req.user.id;
         const pool = await conn;
 
-        const r = await pool.request()
-            .input('userId', sql.Int, userId)
-            .query(`
-                SELECT CONVERT(varchar(7), Created_At, 120) AS ym, COUNT(*) AS n
-                FROM Chat_Messages
-                WHERE User_Id = @userId AND Role = 'user'
-                GROUP BY CONVERT(varchar(7), Created_At, 120)
-            `);
+        const r = await pool.query(
+            `
+                SELECT TO_CHAR(created_at, 'YYYY-MM') AS ym, COUNT(*)::int AS n
+                FROM chat_messages
+                WHERE user_id = $1 AND role = 'user'
+                GROUP BY TO_CHAR(created_at, 'YYYY-MM')
+            `,
+            [userId]
+        );
 
         const daLuu = new Set();
         try {
-            const s = await pool.request()
-                .input('userId', sql.Int, userId)
-                .query('SELECT Period_Type, Period_Key FROM Chat_Summaries WHERE User_Id = @userId');
-            s.recordset.forEach(x => daLuu.add(x.Period_Type + ':' + x.Period_Key));
+            const s = await pool.query(
+                'SELECT period_type, period_key FROM chat_summaries WHERE user_id = $1',
+                [userId]
+            );
+            s.rows.forEach(x => daLuu.add(x.period_type + ':' + x.period_key));
         } catch (e) { /* chưa có bảng thì coi như chưa lưu gì */ }
 
         const now = new Date();
         const thangHienTai = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
         const namHienTai = String(now.getFullYear());
 
-        const thang = new Map(r.recordset.map(x => [x.ym, x.n]));
+        const thang = new Map(r.rows.map(x => [x.ym, x.n]));
         if (!thang.has(thangHienTai)) thang.set(thangHienTai, 0);
 
         const nam = new Map();
@@ -310,8 +309,8 @@ router.get('/periods', async (req, res) => {
 
 /* ---------- POST /api/summary ----------
    Body: { type: "month" | "year", key: "2026-12" | "2026", refresh?: true }
-   - Đã có bản lưu và chưa có tin nhắn mới: trả ngay bản lưu, KHÔNG gọi Gemini.
-   - Ngược lại: đọc & giải mã tin nhắn của chính người dùng, gọi Gemini, mã hóa rồi lưu bản tổng kết.
+- Đã có bản lưu và chưa có tin nhắn mới: trả ngay bản lưu, KHÔNG gọi Gemini.
+- Ngược lại: đọc & giải mã tin nhắn của chính người dùng, gọi Gemini, mã hóa rồi lưu bản tổng kết.
 */
 router.post('/', async (req, res) => {
     const userId = req.user.id;
@@ -340,7 +339,7 @@ router.post('/', async (req, res) => {
         let saved;
         try { saved = await layBanLuu(pool, userId, ky); } catch (e) { throw bienLoiBang(e); }
 
-        if (saved && !refresh && saved.Msg_Count === chuKy.total && saved.Last_Msg_Id === chuKy.lastId) {
+        if (saved && !refresh && saved.msg_count === chuKy.total && saved.last_msg_id === chuKy.lastId) {
             const cu = giaiMaBanLuu(saved, userId, ky);
             if (cu) {
                 return res.json({
@@ -366,22 +365,21 @@ router.post('/', async (req, res) => {
 
         // Đọc tin nhắn của người dùng trong kỳ này (chỉ của chính họ) và giải mã
         const aad = chatAad(userId);
-        const rows = await pool.request()
-            .input('userId', sql.Int, userId)
-            .input('start', sql.VarChar(10), ky.start)
-            .input('end', sql.VarChar(10), ky.end)
-            .query(`
-                SELECT Content, CONVERT(varchar(10), Created_At, 23) AS d
-                FROM Chat_Messages
-                WHERE User_Id = @userId AND Role = 'user'
-                  AND Created_At >= CAST(@start AS date)
-                  AND Created_At <  CAST(@end AS date)
-                ORDER BY Id ASC
-            `);
+        const rows = await pool.query(
+            `
+                SELECT content, TO_CHAR(created_at, 'YYYY-MM-DD') AS d
+                FROM chat_messages
+                WHERE user_id = $1 AND role = 'user'
+                  AND created_at >= $2::date
+                  AND created_at <  $3::date
+                ORDER BY id ASC
+            `,
+            [userId, ky.start, ky.end]
+        );
 
         const tinNhan = [];
-        rows.recordset.forEach(r => {
-            const { text, ok } = giaiMaHopLe(r.Content, aad);
+        rows.rows.forEach(r => {
+            const { text, ok } = giaiMaHopLe(r.content, aad);
             if (ok && text.trim()) tinNhan.push({ d: r.d, text });
         });
         if (tinNhan.length < MIN_USER_MESSAGES) {
@@ -402,22 +400,27 @@ router.post('/', async (req, res) => {
         );
         const tongKet = chuanHoa(ky.type, docJson(traLoi), traLoi);
 
+        const encContent = mahoa(JSON.stringify(tongKet), aadTongKet(userId, ky));
+
         // Lưu dạng mã hóa để lần sau không phải gọi lại AI
-        await pool.request()
-            .input('userId', sql.Int, userId)
-            .input('type', sql.VarChar(10), ky.type)
-            .input('key', sql.VarChar(10), ky.key)
-            .input('content', sql.NVarChar(sql.MAX), mahoa(JSON.stringify(tongKet), aadTongKet(userId, ky)))
-            .input('cnt', sql.Int, chuKy.total)
-            .input('last', sql.Int, chuKy.lastId)
-            .query(`
-                UPDATE Chat_Summaries
-                SET Content = @content, Msg_Count = @cnt, Last_Msg_Id = @last, Updated_At = SYSDATETIME()
-                WHERE User_Id = @userId AND Period_Type = @type AND Period_Key = @key;
-                IF @@ROWCOUNT = 0
-                    INSERT INTO Chat_Summaries (User_Id, Period_Type, Period_Key, Content, Msg_Count, Last_Msg_Id)
-                    VALUES (@userId, @type, @key, @content, @cnt, @last);
-            `);
+        const updated = await pool.query(
+            `
+                UPDATE chat_summaries
+                SET content = $4, msg_count = $5, last_msg_id = $6, updated_at = NOW()
+                WHERE user_id = $1 AND period_type = $2 AND period_key = $3
+            `,
+            [userId, ky.type, ky.key, encContent, chuKy.total, chuKy.lastId]
+        );
+
+        if (updated.rowCount === 0) {
+            await pool.query(
+                `
+                    INSERT INTO chat_summaries (user_id, period_type, period_key, content, msg_count, last_msg_id)
+                    VALUES ($1, $2, $3, $4, $5, $6)
+                `,
+                [userId, ky.type, ky.key, encContent, chuKy.total, chuKy.lastId]
+            );
+        }
 
         choDen.set(userId, Date.now() + COOLDOWN_OK_MS);
 

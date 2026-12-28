@@ -1,5 +1,4 @@
 import express from 'express';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 
@@ -16,27 +15,29 @@ router.get('/moods', async (req, res) => {
     try {
         const pool = await conn;
 
-        const result = await pool.request()
-            .input('userId', sql.Int, req.user.id)// truyền dữ liệu vào câu lệnh sql 
-            .query(`
+        const result = await pool.query(
+            `
                 SELECT
-                    CONVERT(varchar(10), m.Mood_Date, 23) AS date,
-                    m.Mood AS mood,
-                    d.Content AS text
-                FROM Daily_Moods m
-                OUTER APPLY (
-                    SELECT TOP 1 LEFT(e.Content, 300) AS Content
-                    FROM Diary_Entries e
-                    WHERE e.User_Id = m.User_Id AND e.Entry_Date = m.Mood_Date
-                    ORDER BY e.Created_At DESC
-                ) d
-                WHERE m.User_Id = @userId
-                ORDER BY m.Mood_Date
-            `);
+                    TO_CHAR(m.mood_date, 'YYYY-MM-DD') AS date,
+                    m.mood AS mood,
+                    d.text AS text
+                FROM daily_moods m
+                LEFT JOIN LATERAL (
+                    SELECT LEFT(e.content, 300) AS text
+                    FROM diary_entries e
+                    WHERE e.user_id = m.user_id AND e.entry_date = m.mood_date
+                    ORDER BY e.created_at DESC
+                    LIMIT 1
+                ) d ON true
+                WHERE m.user_id = $1
+                ORDER BY m.mood_date
+            `,
+            [req.user.id]
+        );
 
         const entries = {};
-        for (const row of result.recordset) {
-            entries[row.date] = { mood: row.mood, text: row.text || '' };// gán mảng date là key
+        for (const row of result.rows) {
+            entries[row.date] = { mood: row.mood, text: row.text || '' }; // gán mảng date là key
         }
 
         res.json({ entries });
@@ -75,30 +76,29 @@ router.get('/week', async (req, res) => {
         }
         const end = cong(start, 6);
         const pool = await conn;
-// truy vẫn  date va mood 
-        const moods = await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .input('start', sql.VarChar(10), start)
-            .input('end', sql.VarChar(10), end)
-            .query(`
-                SELECT CONVERT(varchar(10), Mood_Date, 23) AS date, Mood AS mood
-                FROM Daily_Moods
-                WHERE User_Id = @userId AND Mood_Date BETWEEN @start AND @end
-            `);
 
-        const counts = await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .input('start', sql.VarChar(10), start)
-            .input('end', sql.VarChar(10), end)
-            .query(`
-                SELECT CONVERT(varchar(10), Entry_Date, 23) AS date, COUNT(*) AS n
-                FROM Diary_Entries
-                WHERE User_Id = @userId AND Entry_Date BETWEEN @start AND @end
-                GROUP BY Entry_Date
-            `);
+        // Truy vấn date và mood
+        const moods = await pool.query(
+            `
+                SELECT TO_CHAR(mood_date, 'YYYY-MM-DD') AS date, mood AS mood
+                FROM daily_moods
+                WHERE user_id = $1 AND mood_date BETWEEN $2::date AND $3::date
+            `,
+            [req.user.id, start, end]
+        );
 
-        const moodByDate = Object.fromEntries(moods.recordset.map(r => [r.date, r.mood]));
-        const countByDate = Object.fromEntries(counts.recordset.map(r => [r.date, r.n]));
+        const counts = await pool.query(
+            `
+                SELECT TO_CHAR(entry_date, 'YYYY-MM-DD') AS date, COUNT(*)::int AS n
+                FROM diary_entries
+                WHERE user_id = $1 AND entry_date BETWEEN $2::date AND $3::date
+                GROUP BY entry_date
+            `,
+            [req.user.id, start, end]
+        );
+
+        const moodByDate = Object.fromEntries(moods.rows.map(r => [r.date, r.mood]));
+        const countByDate = Object.fromEntries(counts.rows.map(r => [r.date, r.n]));
 
         const days = [];
         for (let i = 0; i < 7; i++) {
@@ -134,18 +134,24 @@ router.put('/mood', async (req, res) => {
         }
 
         const pool = await conn;
-        await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .input('date', sql.VarChar(10), date)
-            .input('mood', sql.VarChar(20), mood)
-            .query(`
-                UPDATE Daily_Moods SET Mood = @mood
-                WHERE User_Id = @userId AND Mood_Date = @date;
+        const updated = await pool.query(
+            `
+                UPDATE daily_moods
+                SET mood = $3
+                WHERE user_id = $1 AND mood_date = $2::date
+            `,
+            [req.user.id, date, mood]
+        );
 
-                IF @@ROWCOUNT = 0
-                    INSERT INTO Daily_Moods (User_Id, Mood_Date, Mood)
-                    VALUES (@userId, @date, @mood);
-            `);
+        if (updated.rowCount === 0) {
+            await pool.query(
+                `
+                    INSERT INTO daily_moods (user_id, mood_date, mood)
+                    VALUES ($1, $2::date, $3)
+                `,
+                [req.user.id, date, mood]
+            );
+        }
 
         res.json({ message: 'Đã lưu cảm xúc.', date, mood });
     } catch (error) {

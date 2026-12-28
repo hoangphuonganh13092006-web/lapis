@@ -1,7 +1,6 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 
 const router = express.Router();
@@ -12,16 +11,16 @@ const JWT_SECRET = process.env.JWT_SECRET || 'baka-doi-chuoi-bi-mat-nay';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function taoToken(user) {
-    return jwt.sign({ id: user.Id, email: user.Email }, JWT_SECRET, {
+    return jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, {
         expiresIn: '7d'
     });
 }
 
 function thongTinNguoiDung(user) {
     return {
-        id: user.Id,
-        email: user.Email,
-        displayName: user.Display_Name
+        id: user.id,
+        email: user.email,
+        displayName: user.display_name
     };
 }
 
@@ -62,27 +61,25 @@ router.post('/register', async (req, res) => {
         const matKhauMaHoa = await bcrypt.hash(password, 10);
         const pool = await conn;
 
-        const result = await pool.request()
-            .input('email', sql.VarChar(255), email)
-            .input('password', sql.VarChar(100), matKhauMaHoa)
-            .input('displayName', sql.NVarChar(100), displayName || null)
-            .query(`
-                INSERT INTO Users (Email, Password, Display_Name)
-                OUTPUT INSERTED.Id, INSERTED.Email, INSERTED.Display_Name
-                VALUES (@email, @password, @displayName)
-            `);
+        const result = await pool.query(
+            `
+                INSERT INTO users (email, password, display_name)
+                VALUES ($1, $2, $3)
+                RETURNING id, email, display_name
+            `,
+            [email, matKhauMaHoa, displayName || null]
+        );
 
-        const user = result.recordset[0];
+        const user = result.rows[0];
 
         res.status(201).json({
             message: 'Đăng ký thành công!',
             token: taoToken(user),
             user: thongTinNguoiDung(user)
         });
-
     } catch (error) {
-        // 2627 / 2601 = trùng email (vi phạm UNIQUE)
-        if (error.number === 2627 || error.number === 2601) {
+        // 23505 = trùng email (vi phạm UNIQUE trong PostgreSQL)
+        if (error.code === '23505') {
             return res.status(409).json({ message: 'Email này đã được đăng ký.' });
         }
         console.log(error);
@@ -102,35 +99,36 @@ router.post('/login', async (req, res) => {
 
         const pool = await conn;
 
-        const result = await pool.request()
-            .input('email', sql.VarChar(255), email)
-            .query(`
-                SELECT Id, Email, Password, Display_Name
-                FROM Users
-                WHERE Email = @email
-            `);
+        const result = await pool.query(
+            `
+                SELECT id, email, password, display_name
+                FROM users
+                WHERE email = $1
+            `,
+            [email]
+        );
 
-        const user = result.recordset[0];
+        const user = result.rows[0];
 
         if (!user) {
             return res.status(401).json({ message: 'Email hoặc mật khẩu không đúng.' });
         }
 
         let dung = false;
-        const daMaHoa = /^\$2[aby]\$/.test(user.Password);
+        const daMaHoa = /^\$2[aby]\$/.test(user.password);
 
         if (daMaHoa) {
-            dung = await bcrypt.compare(password, user.Password);
+            dung = await bcrypt.compare(password, user.password);
         } else {
             // Tài khoản mẫu demo@baka.vn đang lưu mật khẩu thô '123456'.
             // Nếu đúng thì tự đổi sang dạng mã hóa.
-            dung = password === user.Password;
+            dung = password === user.password;
             if (dung) {
                 const maHoaMoi = await bcrypt.hash(password, 10);
-                await pool.request()
-                    .input('id', sql.Int, user.Id)
-                    .input('password', sql.VarChar(100), maHoaMoi)
-                    .query('UPDATE Users SET Password = @password WHERE Id = @id');
+                await pool.query(
+                    'UPDATE users SET password = $1 WHERE id = $2',
+                    [maHoaMoi, user.id]
+                );
             }
         }
 
@@ -143,7 +141,6 @@ router.post('/login', async (req, res) => {
             token: taoToken(user),
             user: thongTinNguoiDung(user)
         });
-
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: 'Lỗi máy chủ, vui lòng thử lại.' });
@@ -155,18 +152,18 @@ router.get('/me', requireAuth, async (req, res) => {
     try {
         const pool = await conn;
 
-        const result = await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .query('SELECT Id, Email, Display_Name, Role FROM Users WHERE Id = @id');
+        const result = await pool.query(
+            'SELECT id, email, display_name, role FROM users WHERE id = $1',
+            [req.user.id]
+        );
 
-        const user = result.recordset[0];
+        const user = result.rows[0];
 
         if (!user) {
             return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
         }
 
-        res.json({ user: thongTinNguoiDung(user), role: user.Role });
-
+        res.json({ user: thongTinNguoiDung(user), role: user.role });
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: 'Lỗi máy chủ, vui lòng thử lại.' });

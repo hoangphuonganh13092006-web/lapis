@@ -1,5 +1,4 @@
 import express from 'express';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 
@@ -12,11 +11,12 @@ const router = express.Router();
 export async function requireAdmin(req, res, next) {
     try {
         const pool = await conn;
-        const r = await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .query('SELECT Role FROM Users WHERE Id = @id');
+        const r = await pool.query(
+            'SELECT role FROM users WHERE id = $1',
+            [req.user.id]
+        );
 
-        if (!r.recordset[0] || r.recordset[0].Role !== 'admin') {
+        if (!r.rows[0] || r.rows[0].role !== 'admin') {
             return res.status(403).json({ message: 'Bạn không có quyền truy cập trang quản trị.' });
         }
         next();
@@ -30,9 +30,9 @@ router.use(requireAuth, requireAdmin);
 
 const MAX_LENGTH = 2000;
 
-// Thoát các ký tự đặc biệt của LIKE (% _ [ \) để tìm kiếm đúng chữ người dùng gõ
+// Thoát các ký tự đặc biệt của LIKE (% _ \) để tìm kiếm đúng chữ người dùng gõ
 function mauTimKiem(q) {
-    return '%' + q.replace(/[\\%_\[]/g, ch => '\\' + ch) + '%';
+    return '%' + q.replace(/[\\%_]/g, ch => '\\' + ch) + '%';
 }
 
 function loi500(res, error) {
@@ -44,51 +44,52 @@ function loi500(res, error) {
 router.get('/stats', async (req, res) => {
     try {
         const pool = await conn;
-        const q = text => pool.request().query(text);
+        const q = (text, params = []) => pool.query(text, params);
 
         const [tong, theoNgay, camXuc, nguoiDung, phanHoi] = await Promise.all([
             q(`
                 SELECT
-                    (SELECT COUNT(*) FROM Users) AS users,
-                    (SELECT COUNT(*) FROM Users WHERE Role = 'admin') AS admins,
-                    (SELECT COUNT(*) FROM Diary_Entries) AS entries,
-                    (SELECT COUNT(*) FROM Diary_Entries
-                        WHERE Entry_Date >= DATEADD(day, -6, CAST(GETDATE() AS date))) AS entries7,
-                    (SELECT COUNT(DISTINCT User_Id) FROM Diary_Entries
-                        WHERE Entry_Date >= DATEADD(day, -6, CAST(GETDATE() AS date))) AS active7,
-                    (SELECT COUNT(*) FROM Daily_Moods) AS moods,
-                    (SELECT COUNT(*) FROM Chat_Messages WHERE Role = 'user') AS chats
+                    (SELECT COUNT(*)::int FROM users) AS users,
+                    (SELECT COUNT(*)::int FROM users WHERE role = 'admin') AS admins,
+                    (SELECT COUNT(*)::int FROM diary_entries) AS entries,
+                    (SELECT COUNT(*)::int FROM diary_entries
+                        WHERE entry_date >= (CURRENT_DATE - INTERVAL '6 days')) AS entries7,
+                    (SELECT COUNT(DISTINCT user_id)::int FROM diary_entries
+                        WHERE entry_date >= (CURRENT_DATE - INTERVAL '6 days')) AS active7,
+                    (SELECT COUNT(*)::int FROM daily_moods) AS moods,
+                    (SELECT COUNT(*)::int FROM chat_messages WHERE role = 'user') AS chats
             `),
             q(`
-                SELECT CONVERT(varchar(10), Entry_Date, 23) AS date, COUNT(*) AS n
-                FROM Diary_Entries
-                WHERE Entry_Date >= DATEADD(day, -6, CAST(GETDATE() AS date))
-                GROUP BY Entry_Date
+                SELECT TO_CHAR(entry_date, 'YYYY-MM-DD') AS date, COUNT(*)::int AS n
+                FROM diary_entries
+                WHERE entry_date >= (CURRENT_DATE - INTERVAL '6 days')
+                GROUP BY entry_date
             `),
-            q('SELECT Mood AS mood, COUNT(*) AS n FROM Daily_Moods GROUP BY Mood'),
+            q('SELECT mood AS mood, COUNT(*)::int AS n FROM daily_moods GROUP BY mood'),
             q(`
-                SELECT TOP 5 u.Id AS id, u.Email AS email, u.Display_Name AS displayName, COUNT(e.Id) AS entries
-                FROM Users u
-                JOIN Diary_Entries e ON e.User_Id = u.Id
-                GROUP BY u.Id, u.Email, u.Display_Name
-                ORDER BY COUNT(e.Id) DESC
+                SELECT u.id AS id, u.email AS email, u.display_name AS "displayName", COUNT(e.id)::int AS entries
+                FROM users u
+                JOIN diary_entries e ON e.user_id = u.id
+                GROUP BY u.id, u.email, u.display_name
+                ORDER BY COUNT(e.id) DESC
+                LIMIT 5
             `),
             q(`
                 SELECT
-                    SUM(CASE WHEN Status = 'open' THEN 1 ELSE 0 END) AS open_,
-                    SUM(CASE WHEN Status = 'done' THEN 1 ELSE 0 END) AS done_
-                FROM Feedback_Threads
+                    COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0)::int AS open_,
+                    COALESCE(SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END), 0)::int AS done_
+                FROM feedback_threads
             `)
         ]);
 
         res.json({
-            totals: tong.recordset[0],
-            perDay: theoNgay.recordset,
-            moods: camXuc.recordset,
-            topUsers: nguoiDung.recordset,
+            totals: tong.rows[0],
+            perDay: theoNgay.rows,
+            moods: camXuc.rows,
+            topUsers: nguoiDung.rows,
             feedback: {
-                open: phanHoi.recordset[0].open_ || 0,
-                done: phanHoi.recordset[0].done_ || 0
+                open: phanHoi.rows[0].open_ || 0,
+                done: phanHoi.rows[0].done_ || 0
             }
         });
     } catch (error) {
@@ -101,57 +102,59 @@ router.get('/feedback', async (req, res) => {
     try {
         const status = ['open', 'done'].includes(req.query.status) ? req.query.status : '';
         const q = String(req.query.q || '').trim().slice(0, 100);
+        const like = mauTimKiem(q);
 
         const pool = await conn;
-        const result = await pool.request()
-            .input('status', sql.NVarChar(10), status)
-            .input('q', sql.NVarChar(100), q)
-            .input('like', sql.NVarChar(210), mauTimKiem(q))
-            .query(`
+        const result = await pool.query(
+            `
                 SELECT
-                    t.Id AS id,
-                    t.User_Id AS userId,
-                    u.Email AS email,
-                    u.Display_Name AS displayName,
-                    t.Status AS status,
-                    CONVERT(varchar(16), t.Updated_At, 120) AS updatedAt,
-                    lm.Sender AS lastSender,
-                    LEFT(lm.Content, 90) AS lastContent
-                FROM Feedback_Threads t
-                JOIN Users u ON u.Id = t.User_Id
-                OUTER APPLY (
-                    SELECT TOP 1 Sender, Content
-                    FROM Feedback_Messages m
-                    WHERE m.Thread_Id = t.Id AND m.Sender <> 'system'
-                    ORDER BY m.Id DESC
-                ) lm
-                WHERE (@status = '' OR t.Status = @status)
-                  AND (@q = ''
-                       OR u.Email LIKE @like ESCAPE '\\'
-                       OR u.Display_Name LIKE @like ESCAPE '\\'
-                       OR EXISTS (SELECT 1 FROM Feedback_Messages m2
-                                  WHERE m2.Thread_Id = t.Id AND m2.Content LIKE @like ESCAPE '\\'))
-                ORDER BY t.Updated_At DESC
-            `);
+                    t.id AS id,
+                    t.user_id AS "userId",
+                    u.email AS email,
+                    u.display_name AS "displayName",
+                    t.status AS status,
+                    TO_CHAR(t.updated_at, 'YYYY-MM-DD HH24:MI') AS "updatedAt",
+                    lm.sender AS "lastSender",
+                    LEFT(lm.content, 90) AS "lastContent"
+                FROM feedback_threads t
+                JOIN users u ON u.id = t.user_id
+                LEFT JOIN LATERAL (
+                    SELECT sender, content
+                    FROM feedback_messages m
+                    WHERE m.thread_id = t.id AND m.sender <> 'system'
+                    ORDER BY m.id DESC
+                    LIMIT 1
+                ) lm ON true
+                WHERE ($1 = '' OR t.status = $1)
+                  AND ($2 = ''
+                       OR u.email ILIKE $3 ESCAPE '\\'
+                       OR u.display_name ILIKE $3 ESCAPE '\\'
+                       OR EXISTS (SELECT 1 FROM feedback_messages m2
+                                  WHERE m2.thread_id = t.id AND m2.content ILIKE $3 ESCAPE '\\'))
+                ORDER BY t.updated_at DESC
+            `,
+            [status, q, like]
+        );
 
         // Số liệu tổng hợp cho thanh thống kê phản hồi (không phụ thuộc bộ lọc)
-        const c = await pool.request().query(`
+        const c = await pool.query(`
             SELECT
-                COUNT(*) AS total,
-                SUM(CASE WHEN t.Status = 'open' THEN 1 ELSE 0 END) AS open_,
-                SUM(CASE WHEN t.Status = 'done' THEN 1 ELSE 0 END) AS done_,
-                SUM(CASE WHEN t.Status = 'open' AND lm.Sender = 'user' THEN 1 ELSE 0 END) AS waiting
-            FROM Feedback_Threads t
-            OUTER APPLY (
-                SELECT TOP 1 Sender FROM Feedback_Messages m
-                WHERE m.Thread_Id = t.Id AND m.Sender <> 'system'
-                ORDER BY m.Id DESC
-            ) lm
+                COUNT(*)::int AS total,
+                COALESCE(SUM(CASE WHEN t.status = 'open' THEN 1 ELSE 0 END), 0)::int AS open_,
+                COALESCE(SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END), 0)::int AS done_,
+                COALESCE(SUM(CASE WHEN t.status = 'open' AND lm.sender = 'user' THEN 1 ELSE 0 END), 0)::int AS waiting
+            FROM feedback_threads t
+            LEFT JOIN LATERAL (
+                SELECT sender FROM feedback_messages m
+                WHERE m.thread_id = t.id AND m.sender <> 'system'
+                ORDER BY m.id DESC
+                LIMIT 1
+            ) lm ON true
         `);
-        const row = c.recordset[0];
+        const row = c.rows[0];
 
         res.json({
-            threads: result.recordset,
+            threads: result.rows,
             counts: {
                 total: row.total || 0,
                 open: row.open_ || 0,
@@ -165,29 +168,31 @@ router.get('/feedback', async (req, res) => {
 });
 
 async function layThread(pool, id) {
-    const t = await pool.request()
-        .input('id', sql.Int, id)
-        .query(`
-            SELECT t.Id AS id, t.User_Id AS userId, t.Status AS status,
-                   u.Email AS email, u.Display_Name AS displayName
-            FROM Feedback_Threads t
-            JOIN Users u ON u.Id = t.User_Id
-            WHERE t.Id = @id
-        `);
-    const thread = t.recordset[0];
+    const t = await pool.query(
+        `
+            SELECT t.id AS id, t.user_id AS "userId", t.status AS status,
+                   u.email AS email, u.display_name AS "displayName"
+            FROM feedback_threads t
+            JOIN users u ON u.id = t.user_id
+            WHERE t.id = $1
+        `,
+        [id]
+    );
+    const thread = t.rows[0];
     if (!thread) return null;
 
-    const m = await pool.request()
-        .input('id', sql.Int, id)
-        .query(`
-            SELECT Id AS id, Sender AS sender, Content AS content,
-                   CONVERT(varchar(16), Created_At, 120) AS createdAt
-            FROM Feedback_Messages
-            WHERE Thread_Id = @id
-            ORDER BY Id ASC
-        `);
+    const m = await pool.query(
+        `
+            SELECT id AS id, sender AS sender, content AS content,
+                   TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI') AS "createdAt"
+            FROM feedback_messages
+            WHERE thread_id = $1
+            ORDER BY id ASC
+        `,
+        [id]
+    );
 
-    return { thread, messages: m.recordset };
+    return { thread, messages: m.rows };
 }
 
 /* ---------- GET /api/admin/feedback/:id ---------- */
@@ -219,17 +224,19 @@ router.post('/feedback/:id/reply', async (req, res) => {
         }
 
         const pool = await conn;
-        const co = await pool.request().input('id', sql.Int, id)
-            .query('SELECT Id FROM Feedback_Threads WHERE Id = @id');
-        if (!co.recordset[0]) return res.status(404).json({ message: 'Không tìm thấy phản hồi.' });
+        const co = await pool.query(
+            'SELECT id FROM feedback_threads WHERE id = $1',
+            [id]
+        );
+        if (!co.rows[0]) return res.status(404).json({ message: 'Không tìm thấy phản hồi.' });
 
-        await pool.request()
-            .input('id', sql.Int, id)
-            .input('content', sql.NVarChar(sql.MAX), message)
-            .query(`
-                INSERT INTO Feedback_Messages (Thread_Id, Sender, Content) VALUES (@id, 'admin', @content);
-                UPDATE Feedback_Threads SET Updated_At = SYSDATETIME() WHERE Id = @id;
-            `);
+        await pool.query(
+            `
+                INSERT INTO feedback_messages (thread_id, sender, content) VALUES ($1, 'admin', $2);
+                UPDATE feedback_threads SET updated_at = NOW() WHERE id = $1;
+            `,
+            [id, message]
+        );
 
         res.status(201).json(await layThread(pool, id));
     } catch (error) {
@@ -249,12 +256,12 @@ router.put('/feedback/:id/status', async (req, res) => {
         }
 
         const pool = await conn;
-        const r = await pool.request()
-            .input('id', sql.Int, id)
-            .input('status', sql.NVarChar(10), status)
-            .query('UPDATE Feedback_Threads SET Status = @status WHERE Id = @id');
+        const r = await pool.query(
+            'UPDATE feedback_threads SET status = $1 WHERE id = $2',
+            [status, id]
+        );
 
-        if (!r.rowsAffected[0]) return res.status(404).json({ message: 'Không tìm thấy phản hồi.' });
+        if (!r.rowCount) return res.status(404).json({ message: 'Không tìm thấy phản hồi.' });
 
         res.json({ message: status === 'done' ? 'Đã đánh dấu là đã xử lý.' : 'Đã mở lại (chưa xử lý).', status });
     } catch (error) {
@@ -266,21 +273,23 @@ router.put('/feedback/:id/status', async (req, res) => {
 router.get('/users', async (req, res) => {
     try {
         const q = String(req.query.q || '').trim().slice(0, 100);
+        const like = mauTimKiem(q);
         const pool = await conn;
 
-        const result = await pool.request()
-            .input('q', sql.NVarChar(100), q)
-            .input('like', sql.NVarChar(210), mauTimKiem(q))
-            .query(`
-                SELECT TOP 200
-                    u.Id AS id, u.Email AS email, u.Display_Name AS displayName, u.Role AS role,
-                    (SELECT COUNT(*) FROM Diary_Entries e WHERE e.User_Id = u.Id) AS entries
-                FROM Users u
-                WHERE @q = '' OR u.Email LIKE @like ESCAPE '\\' OR u.Display_Name LIKE @like ESCAPE '\\'
-                ORDER BY u.Id ASC
-            `);
+        const result = await pool.query(
+            `
+                SELECT
+                    u.id AS id, u.email AS email, u.display_name AS "displayName", u.role AS role,
+                    (SELECT COUNT(*)::int FROM diary_entries e WHERE e.user_id = u.id) AS entries
+                FROM users u
+                WHERE $1 = '' OR u.email ILIKE $2 ESCAPE '\\' OR u.display_name ILIKE $2 ESCAPE '\\'
+                ORDER BY u.id ASC
+                LIMIT 200
+            `,
+            [q, like]
+        );
 
-        res.json({ users: result.recordset });
+        res.json({ users: result.rows });
     } catch (error) {
         loi500(res, error);
     }
@@ -301,12 +310,12 @@ router.put('/users/:id/role', async (req, res) => {
         }
 
         const pool = await conn;
-        const r = await pool.request()
-            .input('id', sql.Int, id)
-            .input('role', sql.NVarChar(10), role)
-            .query('UPDATE Users SET Role = @role WHERE Id = @id');
+        const r = await pool.query(
+            'UPDATE users SET role = $1 WHERE id = $2',
+            [role, id]
+        );
 
-        if (!r.rowsAffected[0]) return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
+        if (!r.rowCount) return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
 
         res.json({ message: role === 'admin' ? 'Đã cấp quyền admin.' : 'Đã thu hồi quyền admin.', role });
     } catch (error) {

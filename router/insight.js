@@ -1,5 +1,4 @@
 import express from 'express';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 import { hoiAI } from './gemini.js';
@@ -139,34 +138,38 @@ router.post('/', async (req, res) => {
         }
 
         /* 3. Lấy dữ liệu: CHỈ ngày, cảm xúc, tiêu đề. KHÔNG lấy Content.
-              Mọi truy vấn đều lọc theo User_Id của người đang đăng nhập. */
+              Mọi truy vấn đều lọc theo user_id của người đang đăng nhập. */
         const pool = await conn;
-        const rq = pool.request().input('userId', sql.Int, userId);
-        let dieuKien = '';
+        let sqlText = `
+            SELECT
+                TO_CHAR(m.mood_date, 'YYYY-MM-DD') AS date,
+                m.mood AS mood,
+                (
+                    SELECT e.title
+                    FROM diary_entries e
+                    WHERE e.user_id = m.user_id
+                      AND e.entry_date = m.mood_date
+                      AND e.title IS NOT NULL AND e.title <> ''
+                    ORDER BY e.id DESC
+                    LIMIT 1
+                ) AS title
+            FROM daily_moods m
+            WHERE m.user_id = $1
+        `;
+        const params = [userId];
+
         if (scope === 'month') {
-            rq.input('start', sql.Date, start).input('end', sql.Date, end);
-            dieuKien = 'AND m.Mood_Date BETWEEN @start AND @end';
+            params.push(start, end);
+            sqlText += ` AND m.mood_date BETWEEN $2::date AND $3::date`;
         }
 
-        const result = await rq.query(`
-            SELECT TOP (${MAX_DAYS})
-                CONVERT(varchar(10), m.Mood_Date, 23) AS date,
-                m.Mood AS mood,
-                (
-                    SELECT TOP 1 e.Title
-                    FROM Diary_Entries e
-                    WHERE e.User_Id = m.User_Id
-                      AND e.Entry_Date = m.Mood_Date
-                      AND e.Title IS NOT NULL AND e.Title <> ''
-                    ORDER BY e.Id DESC
-                ) AS title
-            FROM Daily_Moods m
-            WHERE m.User_Id = @userId ${dieuKien}
-            ORDER BY m.Mood_Date DESC
-        `);
+        params.push(MAX_DAYS);
+        sqlText += ` ORDER BY m.mood_date DESC LIMIT $${params.length}`;
+
+        const result = await pool.query(sqlText, params);
 
         // Sắp xếp lại từ cũ đến mới cho AI dễ thấy diễn biến
-        const rows = result.recordset.slice().reverse();
+        const rows = result.rows.slice().reverse();
 
         if (rows.length < MIN_DAYS) {
             return res.json({

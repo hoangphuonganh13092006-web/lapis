@@ -1,5 +1,4 @@
 import express from 'express';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 
@@ -16,24 +15,26 @@ const AUTO_REPLY =
     'Quản trị viên sẽ trả lời bạn ngay tại đây sớm nhất có thể.';
 
 async function layCuocTroChuyen(pool, userId) {
-    const thread = await pool.request()
-        .input('userId', sql.Int, userId)
-        .query('SELECT Id, Status FROM Feedback_Threads WHERE User_Id = @userId');
+    const thread = await pool.query(
+        'SELECT id, status FROM feedback_threads WHERE user_id = $1',
+        [userId]
+    );
 
-    const t = thread.recordset[0];
+    const t = thread.rows[0];
     if (!t) return { status: null, messages: [] };
 
-    const msgs = await pool.request()
-        .input('threadId', sql.Int, t.Id)
-        .query(`
-            SELECT Id AS id, Sender AS sender, Content AS content,
-                   CONVERT(varchar(16), Created_At, 120) AS createdAt
-            FROM Feedback_Messages
-            WHERE Thread_Id = @threadId
-            ORDER BY Id ASC
-        `);
+    const msgs = await pool.query(
+        `
+            SELECT id AS id, sender AS sender, content AS content,
+                   TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI') AS "createdAt"
+            FROM feedback_messages
+            WHERE thread_id = $1
+            ORDER BY id ASC
+        `,
+        [t.id]
+    );
 
-    return { status: t.Status, messages: msgs.recordset };
+    return { status: t.status, messages: msgs.rows };
 }
 
 // Lưu ý: không trả về 401 ở đây, vì 401 làm trang tự đăng xuất.
@@ -61,40 +62,44 @@ router.post('/', async (req, res) => {
         }
 
         const pool = await conn;
-        const found = await pool.request()
-            .input('userId', sql.Int, req.user.id)
-            .query('SELECT Id, Status FROM Feedback_Threads WHERE User_Id = @userId');
+        const found = await pool.query(
+            'SELECT id, status FROM feedback_threads WHERE user_id = $1',
+            [req.user.id]
+        );
 
-        let thread = found.recordset[0];
+        let thread = found.rows[0];
         let batDau = false; // góp ý mới hoặc mở lại góp ý cũ -> hệ thống tự trả lời
 
         if (!thread) {
-            const created = await pool.request()
-                .input('userId', sql.Int, req.user.id)
-                .query(`
-                    INSERT INTO Feedback_Threads (User_Id) OUTPUT INSERTED.Id VALUES (@userId)
-                `);
-            thread = { Id: created.recordset[0].Id, Status: 'open' };
+            const created = await pool.query(
+                `
+                    INSERT INTO feedback_threads (user_id)
+                    VALUES ($1)
+                    RETURNING id
+                `,
+                [req.user.id]
+            );
+            thread = { id: created.rows[0].id, status: 'open' };
             batDau = true;
-        } else if (thread.Status === 'done') {
+        } else if (thread.status === 'done') {
             batDau = true; // admin đã xử lý xong, người dùng nhắn tiếp thì mở lại
         }
 
-        await pool.request()
-            .input('threadId', sql.Int, thread.Id)
-            .input('content', sql.NVarChar(sql.MAX), message)
-            .query(`
-                INSERT INTO Feedback_Messages (Thread_Id, Sender, Content) VALUES (@threadId, 'user', @content);
-                UPDATE Feedback_Threads SET Status = 'open', Updated_At = SYSDATETIME() WHERE Id = @threadId;
-            `);
+        await pool.query(
+            `
+                INSERT INTO feedback_messages (thread_id, sender, content) VALUES ($1, 'user', $2);
+                UPDATE feedback_threads SET status = 'open', updated_at = NOW() WHERE id = $1;
+            `,
+            [thread.id, message]
+        );
 
         if (batDau) {
-            await pool.request()
-                .input('threadId', sql.Int, thread.Id)
-                .input('content', sql.NVarChar(sql.MAX), AUTO_REPLY)
-                .query(`
-                    INSERT INTO Feedback_Messages (Thread_Id, Sender, Content) VALUES (@threadId, 'system', @content)
-                `);
+            await pool.query(
+                `
+                    INSERT INTO feedback_messages (thread_id, sender, content) VALUES ($1, 'system', $2)
+                `,
+                [thread.id, AUTO_REPLY]
+            );
         }
 
         res.status(201).json(await layCuocTroChuyen(pool, req.user.id));

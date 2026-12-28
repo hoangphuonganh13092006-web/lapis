@@ -1,6 +1,5 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import sql from 'mssql';
 import { conn } from '../connect.js';
 import { requireAuth } from './auth.js';
 
@@ -13,9 +12,9 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function thongTinNguoiDung(row) {
     return {
-        id: row.Id,
-        email: row.Email,
-        displayName: row.Display_Name
+        id: row.id,
+        email: row.email,
+        displayName: row.display_name
     };
 }
 
@@ -28,10 +27,11 @@ async function kiemTraMatKhau(daLuu, nhapVao) {
 }
 
 async function layNguoiDung(pool, id) {
-    const result = await pool.request()
-        .input('id', sql.Int, id)
-        .query('SELECT Id, Email, Password, Display_Name FROM Users WHERE Id = @id');
-    return result.recordset[0];
+    const result = await pool.query(
+        'SELECT id, email, password, display_name FROM users WHERE id = $1',
+        [id]
+    );
+    return result.rows[0];
 }
 
 // Lưu ý: sai mật khẩu trả về 400 (không phải 401), vì 401 làm trang tự đăng xuất.
@@ -49,16 +49,15 @@ router.put('/name', async (req, res) => {
         }
 
         const pool = await conn;
-        const result = await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .input('name', sql.NVarChar(100), displayName)
-            .query(`
-                UPDATE Users SET Display_Name = @name
-                OUTPUT INSERTED.Id, INSERTED.Email, INSERTED.Display_Name
-                WHERE Id = @id
-            `);
+        const result = await pool.query(
+            `UPDATE users
+             SET display_name = $1
+             WHERE id = $2
+             RETURNING id, email, display_name`,
+            [displayName, req.user.id]
+        );
 
-        const user = result.recordset[0];
+        const user = result.rows[0];
         if (!user) {
             return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
         }
@@ -86,26 +85,25 @@ router.put('/email', async (req, res) => {
             return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
         }
 
-        if (!(await kiemTraMatKhau(current.Password, password))) {
+        if (!(await kiemTraMatKhau(current.password, password))) {
             return res.status(400).json({ message: 'Mật khẩu xác nhận không đúng!' });
         }
-        if (newEmail === current.Email.toLowerCase()) {
+        if (newEmail === current.email.toLowerCase()) {
             return res.status(400).json({ message: 'Email mới phải khác email hiện tại!' });
         }
 
-        const result = await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .input('email', sql.VarChar(255), newEmail)
-            .query(`
-                UPDATE Users SET Email = @email
-                OUTPUT INSERTED.Id, INSERTED.Email, INSERTED.Display_Name
-                WHERE Id = @id
-            `);
+        const result = await pool.query(
+            `UPDATE users
+             SET email = $1
+             WHERE id = $2
+             RETURNING id, email, display_name`,
+            [newEmail, req.user.id]
+        );
 
-        res.json({ message: 'Đổi email thành công 📧', user: thongTinNguoiDung(result.recordset[0]) });
+        res.json({ message: 'Đổi email thành công 📧', user: thongTinNguoiDung(result.rows[0]) });
     } catch (error) {
-        // 2627 / 2601 = trùng email (vi phạm UNIQUE)
-        if (error.number === 2627 || error.number === 2601) {
+        // 23505 = trùng email (vi phạm UNIQUE trong PostgreSQL)
+        if (error.code === '23505') {
             return res.status(409).json({ message: 'Email này đã được sử dụng!' });
         }
         console.log(error);
@@ -129,7 +127,7 @@ router.put('/password', async (req, res) => {
             return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
         }
 
-        if (!(await kiemTraMatKhau(current.Password, oldPassword))) {
+        if (!(await kiemTraMatKhau(current.password, oldPassword))) {
             return res.status(400).json({ message: 'Mật khẩu hiện tại không đúng!' });
         }
         if (newPassword === oldPassword) {
@@ -137,10 +135,10 @@ router.put('/password', async (req, res) => {
         }
 
         const hash = await bcrypt.hash(newPassword, 10);
-        await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .input('password', sql.VarChar(100), hash)
-            .query('UPDATE Users SET Password = @password WHERE Id = @id');
+        await pool.query(
+            'UPDATE users SET password = $1 WHERE id = $2',
+            [hash, req.user.id]
+        );
 
         res.json({ message: 'Đổi mật khẩu thành công 🔐' });
     } catch (error) {
@@ -149,31 +147,28 @@ router.put('/password', async (req, res) => {
     }
 });
 
-/* ---------- GET /api/account ----------
-   Thông tin đầy đủ của tài khoản đang đăng nhập, kèm ảnh đại diện.
-*/
+/* ---------- GET /api/account ---------- */
 router.get('/', async (req, res) => {
     try {
         const pool = await conn;
-        const result = await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .query('SELECT Id, Email, Display_Name, Avatar FROM Users WHERE Id = @id');
+        const result = await pool.query(
+            'SELECT id, email, display_name, avatar FROM users WHERE id = $1',
+            [req.user.id]
+        );
 
-        const row = result.recordset[0];
+        const row = result.rows[0];
         if (!row) {
             return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
         }
 
-        res.json({ user: thongTinNguoiDung(row), avatar: row.Avatar || '' });
+        res.json({ user: thongTinNguoiDung(row), avatar: row.avatar || '' });
     } catch (error) {
         console.log(error);
         res.status(500).json({ message: 'Lỗi máy chủ, vui lòng thử lại.' });
     }
 });
 
-/* ---------- PUT /api/account/avatar ----------
-   Body: { avatar: "data:image/jpeg;base64,..." }  (ảnh đã được thu nhỏ ở trình duyệt)
-*/
+/* ---------- PUT /api/account/avatar ---------- */
 const AVATAR_REGEX = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const AVATAR_MAX_LENGTH = 200000; // khoảng 150KB ảnh
 
@@ -181,7 +176,6 @@ router.put('/avatar', async (req, res) => {
     try {
         const avatar = String(req.body.avatar || '');
 
-        // Chỉ nhận ảnh jpeg / png / webp (không nhận svg để tránh chèn mã độc)
         if (!AVATAR_REGEX.test(avatar)) {
             return res.status(400).json({ message: 'Ảnh không hợp lệ!' });
         }
@@ -190,10 +184,10 @@ router.put('/avatar', async (req, res) => {
         }
 
         const pool = await conn;
-        await pool.request()
-            .input('id', sql.Int, req.user.id)
-            .input('avatar', sql.NVarChar(sql.MAX), avatar)
-            .query('UPDATE Users SET Avatar = @avatar WHERE Id = @id');
+        await pool.query(
+            'UPDATE users SET avatar = $1 WHERE id = $2',
+            [avatar, req.user.id]
+        );
 
         res.json({ message: 'Đổi ảnh đại diện thành công 🌸' });
     } catch (error) {
