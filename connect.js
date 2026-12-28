@@ -1,29 +1,30 @@
-import sql from 'mssql';
+import pg from 'pg';
 
-const config = {
-    server: process.env.DB_SERVER,
-    port: Number(process.env.DB_PORT || 1433),
-    database: process.env.DB_NAME || 'BAKA',
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    options: {
-        encrypt: true,
-        trustServerCertificate: process.env.DB_TRUST_CERT !== 'false'
+const { Pool } = pg;
+
+if (!process.env.DATABASE_URL) {
+    console.error('Thiếu biến môi trường DATABASE_URL!');
+}
+
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: {
+        rejectUnauthorized: false
     }
-};
+});
 
-// Tạo kết nối SQL Server
-export const conn = new sql.ConnectionPool(config)
-    .connect()
-    .then(pool => {
-        console.log('Kết nối SQL Server thành công!');
+// Giữ tên export `conn` để các file cũ ít phải đổi nhất (trả về Pool đã test kết nối)
+export const conn = pool.connect()
+    .then(client => {
+        client.release();
+        console.log('Kết nối PostgreSQL thành công!');
         return pool;
     })
     .catch(err => {
-        console.log('Kết nối SQL Server thất bại!');
-        console.log(err);
+        console.error('Kết nối PostgreSQL thất bại!');
+        console.error(err);
         throw err;
     });
 
-// Xuất thư viện SQL
-export { sql };
+// Xuất thêm pool nếu cần dùng trực tiếp
+export { pool };
